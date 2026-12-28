@@ -2,63 +2,60 @@ import { useCallback, useEffect, useState } from 'react';
 import type { TracingStatus, Usage } from '../shared/types';
 import { api } from './api';
 
-export function TracingControl() {
+export function TracingControl({ botId }: { botId: string }) {
   const [status, setStatus] = useState<TracingStatus>();
   const [usage, setUsage] = useState<Usage>();
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const path = `tracing?${new URLSearchParams({ bot: botId })}`;
 
-  const fail = useCallback((e: unknown) => setMessage((e as Error).message), []);
+  const fail = useCallback((failure: unknown) => setMessage((failure as Error).message), []);
 
   useEffect(() => {
-    api<TracingStatus>('tracing').then(setStatus, fail);
+    api<TracingStatus>(path).then(setStatus, fail);
     api<Usage>('usage').then(setUsage, fail);
-  }, [fail]);
+  }, [path, fail]);
 
-  const active = status?.working && status.published;
-  const partial = status && status.working !== status.published;
+  const isActive = Boolean(status?.working && status.published);
+  const isPartial = Boolean(status && status.working !== status.published);
 
   async function apply(enabled: boolean) {
-    setBusy(true);
-    setConfirming(false);
+    setIsBusy(true);
+    setIsConfirming(false);
     setMessage('');
     try {
-      setStatus(await api<TracingStatus>('tracing', { method: 'POST', body: { enabled } }));
+      setStatus(await api<TracingStatus>(path, { method: 'POST', body: { enabled } }));
       setMessage('Feito. Republique o fluxo no Builder para valer.');
-    } catch (e) {
-      fail(e);
+    } catch (failure) {
+      fail(failure);
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   }
 
   return (
     <div className="tracing">
-      {status && (
-        <span>
-          {status.botId}: tracing {active ? 'ativo' : partial ? 'parcial' : 'inativo'}
-        </span>
-      )}
-      {status && !confirming && (
+      {status && <span>Tracing {isActive ? 'ativo' : isPartial ? 'parcial' : 'inativo'}</span>}
+      {status && !isConfirming && (
         <>
-          {!active && (
-            <button disabled={busy} onClick={() => setConfirming(true)}>
+          {!isActive && (
+            <button disabled={isBusy} onClick={() => setIsConfirming(true)}>
               Ativar tracing
             </button>
           )}
-          {(active || partial) && (
-            <button disabled={busy} onClick={() => apply(false)}>
+          {(isActive || isPartial) && (
+            <button disabled={isBusy} onClick={() => apply(false)}>
               Desativar
             </button>
           )}
         </>
       )}
-      {confirming && (
+      {isConfirming && (
         <span role="group" aria-label="Confirmar ativação">
           Isso altera a configuração working e published do bot.
           <button onClick={() => apply(true)}>Confirmar</button>
-          <button onClick={() => setConfirming(false)}>Cancelar</button>
+          <button onClick={() => setIsConfirming(false)}>Cancelar</button>
         </span>
       )}
       {usage && (

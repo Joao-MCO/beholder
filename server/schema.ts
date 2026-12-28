@@ -19,6 +19,13 @@ const TABLES = [
    ) PARTITION BY RANGE (received_at)`,
   `CREATE INDEX IF NOT EXISTS traces_bot_idx ON traces (bot_id, received_at DESC, id DESC)`,
   `CREATE INDEX IF NOT EXISTS traces_user_idx ON traces (bot_id, user_id, received_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS bots (
+     bot_id text PRIMARY KEY,
+     name text NOT NULL,
+     tenant text NOT NULL,
+     authorization_key text NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS login_failures (ip text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tracing_backup (
      bot_id text NOT NULL,
      version text NOT NULL,
@@ -78,5 +85,6 @@ export async function cleanup(db: Db, now = new Date(), limitMb = STORAGE_LIMIT_
     await db.query(`DROP TABLE IF EXISTS ${name}`);
     dropped.push(name);
   }
+  await db.query(`DELETE FROM login_failures WHERE at < now() - interval '1 day'`);
   return dropped;
 }

@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Bot } from '../shared/types';
+import { api } from './api';
+import { BotManager } from './BotManager';
+import { Monitor } from './Monitor';
+import { TracingControl } from './TracingControl';
+
+const STORED_BOT = 'beholder.bot';
+
+export function Workspace({ onLogout }: { onLogout: () => void }) {
+    const [bots, setBots] = useState<Bot[]>();
+    const [selectedId, setSelectedId] = useState(() => localStorage.getItem(STORED_BOT) ?? '');
+    const [isManaging, setIsManaging] = useState(false);
+    const [error, setError] = useState('');
+
+    const loadBots = useCallback(
+        () => api<Bot[]>('bots').then(setBots, (failure) => setError(failure.message)),
+        [],
+    );
+
+    useEffect(() => {
+        void loadBots();
+    }, [loadBots]);
+
+    const selected = bots?.find((bot) => bot.botId === selectedId) ?? bots?.[0];
+
+    function select(botId: string) {
+        localStorage.setItem(STORED_BOT, botId);
+        setSelectedId(botId);
+    }
+
+    return (
+        <main>
+            <header>
+                <h1>Beholder</h1>
+                {selected && (
+                    <label className="bot-select">
+                        Bot
+                        <select value={selected.botId} onChange={(event) => select(event.target.value)}>
+                            {bots?.map((bot) => (
+                                <option key={bot.botId} value={bot.botId}>
+                                    {bot.name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                )}
+                <button onClick={() => setIsManaging(true)}>Gerenciar bots</button>
+                <button onClick={onLogout}>Sair</button>
+            </header>
+
+            {error && <p role="alert">{error}</p>}
+            {bots?.length === 0 && <p className="center">Cadastre um bot em “Gerenciar bots” para começar.</p>}
+            {selected && (
+                <div key={selected.botId}>
+                    <TracingControl botId={selected.botId} />
+                    <Monitor botId={selected.botId} />
+                </div>
+            )}
+
+            {isManaging && <BotManager bots={bots ?? []} onChange={loadBots} onClose={() => setIsManaging(false)} />}
+        </main>
+    );
+}

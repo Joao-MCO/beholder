@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConfigStore } from '../server/blip';
 import { setDb, type Db } from '../server/db';
+import { ingestToken } from '../server/env';
 import * as h from '../server/handlers';
 import { cleanup, ensureSchema } from '../server/schema';
 import { listTraces, saveTrace, summarize } from '../server/traces';
@@ -15,7 +16,7 @@ const BOT = 'bot-teste';
 
 beforeEach(async () => {
   Object.assign(process.env, {
-    BLIP_BOT_ID: BOT,
+    CREDENTIALS_ENCRYPTION_KEY: 'ab'.repeat(32),
     TRACE_INGEST_SECRET: 'segredo-ingestao',
     CRON_SECRET: 'segredo-cron',
     PUBLIC_BASE_URL: 'https://exemplo.test',
@@ -23,6 +24,7 @@ beforeEach(async () => {
   db = new PGlite() as unknown as Db;
   setDb(db);
   await ensureSchema(db);
+  await db.query(`INSERT INTO bots VALUES ($1, 'Teste', '', 'x')`, [BOT]);
 });
 
 const req = (path: string, init?: RequestInit) => new Request(`https://exemplo.test/api/${path}`, init);
@@ -31,7 +33,7 @@ const post = (path: string, body: string, headers: Record<string, string> = {}) 
 const count = async () => Number((await db.query<{ n: string }>('SELECT count(*) AS n FROM traces')).rows[0].n);
 
 describe('ingestão', () => {
-  const send = (body: string, token = 'segredo-ingestao') => h.ingest(post(`ingest/${token}`, body));
+  const send = (body: string, token = ingestToken(BOT)) => h.ingest(post(`ingest/${token}`, body));
 
   it('guarda o JSON bruto mesmo em formato inesperado', async () => {
     for (const body of ['{"qualquer":{"coisa":1}}', '[1,2]', '{"States":"não é lista","User":5}', '{"input":"a\\u0000b"}']) {

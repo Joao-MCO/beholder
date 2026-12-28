@@ -1,7 +1,9 @@
 import { isObject } from '../shared/trace.js';
-import { blipConfig, type ConfigStore } from './blip.js';
+import { login, logoutCookie, requireSession } from './auth.js';
+import { blipConfig, type BotConnector } from './blip.js';
+import { botExists, createBot, deleteBot, findBot, listBots, updateBot } from './bots.js';
 import { getDb } from './db.js';
-import { env, HttpError, safeEqual, traceTarget } from './env.js';
+import { botIdFromToken, env, HttpError, safeEqual, traceTarget } from './env.js';
 import { cleanup, STORAGE_LIMIT_MB, usedMb, ensureSchema } from './schema.js';
 import { getPayload, listTraces, saveTrace, type TraceFilter } from './traces.js';
 import { disableTracing, enableTracing, tracingStatus } from './tracing.js';
@@ -41,7 +43,8 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 
 export const ingest = handler(['POST'], async (request) => {
   const token = new URL(request.url).pathname.split('/').pop() ?? '';
-  if (!safeEqual(token, env('TRACE_INGEST_SECRET'))) throw new HttpError(404, 'Não encontrado');
+  const botId = botIdFromToken(token);
+  if (!botId) throw new HttpError(404, 'Não encontrado');
   if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) throw new HttpError(413, 'Trace muito grande');
   const raw = await request.text();
   if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new HttpError(413, 'Trace muito grande');
@@ -51,9 +54,48 @@ export const ingest = handler(['POST'], async (request) => {
   } catch {
     throw new HttpError(400, 'JSON inválido');
   }
-  await saveTrace(getDb(), env('BLIP_BOT_ID'), raw, body);
+  if (!(await botExists(getDb(), botId))) throw new HttpError(404, 'Não encontrado');
+  await saveTrace(getDb(), botId, raw, body);
   return new Response(null, { status: 204 });
 });
+
+export const session = handler(['GET', 'POST', 'DELETE'], async (request) => {
+  if (request.method === 'GET') {
+    requireSession(request);
+    return json({ ok: true });
+  }
+  if (request.method === 'DELETE') {
+    return json({ ok: true }, { headers: { 'Set-Cookie': logoutCookie() } });
+  }
+  const { password } = await jsonBody(request);
+  const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
+  const cookie = await login(getDb(), address, typeof password === 'string' ? password : '');
+  return json({ ok: true }, { headers: { 'Set-Cookie': cookie } });
+});
+
+function botParam(request: Request): string {
+  const botId = new URL(request.url).searchParams.get('bot');
+  if (!botId) throw new HttpError(400, 'Informe o bot');
+  return botId;
+}
+
+export const botsHandler = (connect: BotConnector) =>
+  handler(['GET', 'POST', 'PUT', 'DELETE'], async (request) => {
+    requireSession(request);
+    if (request.method === 'GET') return json(await listBots(getDb()));
+    if (request.method === 'POST') {
+      await createBot(getDb(), await jsonBody(request), connect);
+      return json({ ok: true }, { status: 201 });
+    }
+    if (request.method === 'PUT') {
+      await updateBot(getDb(), botParam(request), await jsonBody(request), connect);
+      return json({ ok: true });
+    }
+    await deleteBot(getDb(), botParam(request), connect);
+    return new Response(null, { status: 204 });
+  });
+
+export const bots = botsHandler(blipConfig);
 
 function date(value: string | null): Date | undefined {
   if (!value) return undefined;
@@ -69,6 +111,7 @@ function uuid(value: string | null): string | undefined {
 }
 
 export const traces = handler(['GET'], async (request) => {
+  requireSession(request);
   const q = new URL(request.url).searchParams;
   const beforeAt = date(q.get('beforeAt'));
   const beforeId = uuid(q.get('beforeId'));
@@ -82,23 +125,26 @@ export const traces = handler(['GET'], async (request) => {
     before: beforeAt && beforeId ? { at: beforeAt, id: beforeId } : undefined,
     after: afterAt ? { at: afterAt, id: uuid(q.get('afterId')) } : undefined,
   };
-  return json(await listTraces(getDb(), env('BLIP_BOT_ID'), filter));
+  return json(await listTraces(getDb(), botParam(request), filter));
 });
 
 export const trace = handler(['GET'], async (request) => {
+  requireSession(request);
   const q = new URL(request.url).searchParams;
   const id = uuid(q.get('id'));
   const at = date(q.get('at'));
   if (!id || !at) throw new HttpError(400, 'Informe id e at');
-  const payload = await getPayload(getDb(), env('BLIP_BOT_ID'), id, at);
+  const payload = await getPayload(getDb(), botParam(request), id, at);
   if (payload === null) throw new HttpError(404, 'Trace não encontrado ou expirado');
   return new Response(payload, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 });
 
-export const tracingHandler = (store: ConfigStore) =>
+export const tracingHandler = (connect: BotConnector) =>
   handler(['GET', 'POST'], async (request) => {
-      const botId = env('BLIP_BOT_ID');
-    const target = traceTarget();
+    requireSession(request);
+    const botId = botParam(request);
+    const store = connect(await findBot(getDb(), botId));
+    const target = traceTarget(botId);
     if (request.method === 'POST') {
       const { enabled } = await jsonBody(request);
       if (typeof enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');
@@ -109,7 +155,8 @@ export const tracingHandler = (store: ConfigStore) =>
 
 export const tracing = tracingHandler(blipConfig);
 
-export const usage = handler(['GET'], async () => {
+export const usage = handler(['GET'], async (request) => {
+  requireSession(request);
   await ensureSchema(getDb());
   return json({ usedMb: await usedMb(getDb()), limitMb: STORAGE_LIMIT_MB });
 });

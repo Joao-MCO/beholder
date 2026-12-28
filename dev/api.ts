@@ -2,21 +2,21 @@
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
-import type { ConfigStore } from '../server/blip.js';
+import type { BotConnector } from '../server/blip.js';
 import type { Db } from '../server/db.js';
 import type { Json } from '../shared/trace.js';
-import { demoTraces, DEMO_ENV } from './demo-data.js';
+import { DEMO_BOT_KEY, DEMO_ENV, demoBots } from './demo-data.js';
 
-const ROUTES = ['traces', 'trace', 'tracing', 'usage', 'cleanup'];
+const ROUTES = ['session', 'bots', 'traces', 'trace', 'tracing', 'usage', 'cleanup'];
 
-function demoStore(): ConfigStore {
-  const configs: Record<string, Json> = { working: {}, published: {} };
-  return {
-    read: async (version) => ({ ...configs[version] }),
+function demoConnector(): BotConnector {
+  const configs = new Map<string, Json>();
+  return ({ botId }) => ({
+    read: async (version) => ({ ...configs.get(`${botId}:${version}`) }),
     write: async (version, config) => {
-      configs[version] = config;
+      configs.set(`${botId}:${version}`, config);
     },
-  };
+  });
 }
 
 async function toRequest(req: IncomingMessage): Promise<Request> {
@@ -46,7 +46,7 @@ async function send(response: Response, res: ServerResponse) {
 export function devApi(): Plugin {
   const demo = process.env.BEHOLDER_DEMO === '1';
   let database: Promise<Db> | undefined;
-  const store = demoStore();
+  const connect = demoConnector();
   let seeded = false;
 
   async function run(server: ViteDevServer, request: Request): Promise<Response> {
@@ -64,12 +64,17 @@ export function devApi(): Plugin {
     }
     if (demo && !seeded) {
       seeded = true;
+      const { createBot } = await server.ssrLoadModule('/server/bots.ts');
       const { saveTrace } = await server.ssrLoadModule('/server/traces.ts');
-      for (const body of demoTraces) await saveTrace(dbModule.getDb(), DEMO_ENV.BLIP_BOT_ID, JSON.stringify(body), body);
+      for (const { botId, name, traces } of demoBots) {
+        await createBot(dbModule.getDb(), { botId, name, authorizationKey: DEMO_BOT_KEY }, connect);
+        for (const body of traces) await saveTrace(dbModule.getDb(), botId, JSON.stringify(body), body);
+      }
     }
-    if (demo && file === 'tracing') {
-      const { tracingHandler } = await server.ssrLoadModule('/server/handlers.ts');
-      return tracingHandler(store)(request);
+    if (demo && (file === 'tracing' || file === 'bots')) {
+      const handlers = await server.ssrLoadModule('/server/handlers.ts');
+      const factory = file === 'bots' ? handlers.botsHandler : handlers.tracingHandler;
+      return factory(connect)(request);
     }
     const module = await server.ssrLoadModule(`/api/${file}.ts`);
     return module.default.fetch(request);

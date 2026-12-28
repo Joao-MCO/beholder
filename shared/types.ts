@@ -20,6 +20,12 @@ export interface TracePage {
   hasMore: boolean;
 }
 
+export interface Bot {
+  botId: string;
+  name: string;
+  tenant: string;
+}
+
 export interface TracingStatus {
   botId: string;
   working: boolean;

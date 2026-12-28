@@ -1,82 +1,52 @@
-import { useEffect, useState } from 'react';
-import type { TraceSummary } from '../shared/types';
-import { TraceCard } from './TraceCard';
-import { TraceDetail } from './TraceDetail';
-import { TracingControl } from './TracingControl';
-import { useTraces, type Filters } from './useTraces';
-
-const NO_FILTERS: Filters = { user: '', channel: '', from: '', to: '', errorsOnly: false };
+import { useEffect, useState, type FormEvent } from 'react';
+import { api, ApiError, SESSION_EXPIRED_EVENT } from './api';
+import { Workspace } from './Workspace';
 
 export function App() {
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const [userText, setUserText] = useState('');
-  const [channels, setChannels] = useState<string[]>([]);
-  const [selected, setSelected] = useState<{ trace: TraceSummary; block: number }>();
-  const { items, hasMore, error, loading, loadOlder } = useTraces(filters);
+    const [isLogged, setIsLogged] = useState<boolean>();
+    const [error, setError] = useState('');
 
-  // Espera a digitação parar antes de consultar.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setFilters((f) => (f.user === userText ? f : { ...f, user: userText }));
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [userText]);
+    useEffect(() => {
+        const expire = () => setIsLogged(false);
+        window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+        api('session').then(
+            () => setIsLogged(true),
+            (failure) => {
+                setIsLogged(false);
+                if (!(failure instanceof ApiError && failure.status === 401)) setError(failure.message);
+            },
+        );
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+    }, []);
 
-  useEffect(() => {
-    setChannels((known) => {
-      const next = new Set([...known, ...items.map((t) => t.channel).filter(Boolean)]);
-      return next.size === known.length ? known : [...next].sort();
-    });
-  }, [items]);
+    async function login(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const password = new FormData(event.currentTarget).get('password');
+        try {
+            await api('session', { method: 'POST', body: { password } });
+            setError('');
+            setIsLogged(true);
+        } catch (failure) {
+            setError((failure as Error).message);
+        }
+    }
 
-  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+    async function logout() {
+        await api('session', { method: 'DELETE' }).catch(() => {});
+        setIsLogged(false);
+    }
 
-  return (
-    <main>
-      <header>
-        <h1>Beholder</h1>
-        <TracingControl />
-      </header>
-
-      <fieldset className="filters">
-        <legend>Filtros</legend>
-        <label>
-          ID do usuário
-          <input type="search" value={userText} onChange={(e) => setUserText(e.target.value)} />
-        </label>
-        <label>
-          Canal
-          <select value={filters.channel} onChange={(e) => set({ channel: e.target.value })}>
-            <option value="">Todos</option>
-            {channels.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          De
-          <input type="datetime-local" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
-        </label>
-        <label>
-          Até
-          <input type="datetime-local" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={filters.errorsOnly} onChange={(e) => set({ errorsOnly: e.target.checked })} />
-          Só com erro
-        </label>
-      </fieldset>
-
-      {error && <p role="alert">{error}</p>}
-      {loading && <p className="center">Carregando…</p>}
-      {!loading && items.length === 0 && <p className="center">Nenhum trace nos últimos 7 dias para estes filtros.</p>}
-
-      {items.map((trace) => (
-        <TraceCard key={trace.id} trace={trace} onSelect={(block) => setSelected({ trace, block })} />
-      ))}
-      {hasMore && <button onClick={loadOlder}>Carregar mais antigos</button>}
-
-      {selected && <TraceDetail {...selected} onClose={() => setSelected(undefined)} />}
-    </main>
-  );
+    if (isLogged === undefined) return <p className="center">Carregando…</p>;
+    if (isLogged) return <Workspace onLogout={logout} />;
+    return (
+        <form className="login" onSubmit={login}>
+            <h1>Beholder</h1>
+            <label>
+                Senha
+                <input type="password" name="password" autoComplete="current-password" required autoFocus />
+            </label>
+            <button type="submit">Entrar</button>
+            {error && <p role="alert">{error}</p>}
+        </form>
+    );
 }

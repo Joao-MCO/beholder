@@ -1,6 +1,7 @@
 import type { Json } from '../shared/trace.js';
 import type { ConfigStore, Version } from './blip.js';
 import type { Db } from './db.js';
+import { INGEST_PATH } from './env.js';
 import { ensureSchema } from './schema.js';
 
 const KEYS = ['TraceTargetType', 'TraceMode', 'TraceTarget'] as const;
@@ -27,7 +28,7 @@ export async function enableTracing(db: Db, store: ConfigStore, botId: string, t
   // O backup é salvo antes de gravar e nunca recebe os nossos próprios valores.
   for (const { version, config } of configs) {
     // Qualquer destino de ingestão nosso conta, mesmo com domínio ou segredo antigos.
-    if (String(config.TraceTarget ?? '').includes('/api/ingest/')) continue;
+    if (String(config.TraceTarget ?? '').includes(INGEST_PATH)) continue;
     await db.query(
       `INSERT INTO tracing_backup (bot_id, version, original) VALUES ($1, $2, $3)
        ON CONFLICT (bot_id, version) DO UPDATE SET original = EXCLUDED.original`,

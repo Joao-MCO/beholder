@@ -16,23 +16,23 @@ const PHASES = { inputActions: 'Entrada', outputActions: 'Saída' };
 const Raw = ({ value }: { value: unknown }) => <pre>{JSON.stringify(value, null, 2)}</pre>;
 
 interface Props {
+  botId: string;
   trace: TraceSummary;
-  /** -1 mostra só o JSON do trace inteiro. */
   block: number;
   onClose: () => void;
 }
 
-export function TraceDetail({ trace, block, onClose }: Props) {
+export function TraceDetail({ botId, trace, block, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [payload, setPayload] = useState<unknown>();
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
-    api<unknown>(`trace?${new URLSearchParams({ id: trace.id, at: trace.receivedAt })}`).then(setPayload, (e) =>
-      setError(e.message),
+    api<unknown>(`trace?${new URLSearchParams({ bot: botId, id: trace.id, at: trace.receivedAt })}`).then(setPayload, (failure) =>
+      setError(failure.message),
     );
-  }, [trace]);
+  }, [botId, trace]);
 
   const body = Array.isArray(payload) ? payload[0] : payload;
   const state = list(field(body, 'states'))[block];

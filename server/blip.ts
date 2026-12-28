@@ -1,39 +1,62 @@
 import { randomUUID } from 'node:crypto';
 import { isObject, type Json } from '../shared/trace.js';
-import { env, HttpError } from './env.js';
+import { HttpError } from './env.js';
 
 export type Version = 'working' | 'published';
 
 export interface ConfigStore {
-  read(version: Version): Promise<Json>;
-  write(version: Version, config: Json): Promise<void>;
+    read(version: Version): Promise<Json>;
+    write(version: Version, config: Json): Promise<void>;
 }
 
-async function command(body: Json): Promise<unknown> {
-  const response = await fetch(env('BLIP_COMMANDS_URL'), {
-    method: 'POST',
-    headers: { Authorization: env('BLIP_AUTHORIZATION_KEY'), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: randomUUID(), ...body }),
-    signal: AbortSignal.timeout(8_000),
-  });
-  if (!response.ok) throw new HttpError(502, `Blip respondeu HTTP ${response.status}`);
-  const result = (await response.json()) as { status?: string; resource?: unknown; reason?: { code?: number } };
-  if (result.status !== 'success') {
-    throw new HttpError(502, `Comando recusado pelo Blip (código ${result.reason?.code ?? 'desconhecido'})`);
-  }
-  return result.resource;
+export interface BotCredentials {
+    botId: string;
+    tenant: string;
+    authorizationKey: string;
 }
 
-const uri = (version: Version) => `/buckets/blip_portal:builder_${version}_configuration`;
+export type BotConnector = (credentials: BotCredentials) => ConfigStore;
 
-export const blipConfig: ConfigStore = {
-  async read(version) {
-    const resource = await command({ method: 'get', uri: uri(version) });
-    // Sem uma configuração legível não há o que mesclar: gravar apagaria as outras chaves.
-    if (!isObject(resource)) throw new HttpError(502, `Configuração ${version} ilegível`);
-    return resource;
-  },
-  async write(version, config) {
-    await command({ method: 'set', uri: uri(version), type: 'application/json', resource: config });
-  },
-};
+interface CommandResponse {
+    status?: string;
+    resource?: unknown;
+    reason?: { code?: number };
+}
+
+const commandsUrl = (tenant: string) => `https://${tenant ? `${tenant}.` : ''}http.msging.net/commands`;
+
+const configurationUri = (version: Version) => `/buckets/blip_portal:builder_${version}_configuration`;
+
+async function runCommand({ tenant, authorizationKey }: BotCredentials, command: Json): Promise<unknown> {
+    const response = await fetch(commandsUrl(tenant), {
+        method: 'POST',
+        headers: { Authorization: authorizationKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: randomUUID(), ...command }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(8_000),
+    }).catch(() => {
+        throw new HttpError(502, 'Não foi possível conectar ao Blip. Confira o tenant.');
+    });
+    if (!response.ok) throw new HttpError(502, `Blip respondeu HTTP ${response.status}`);
+    const result = (await response.json()) as CommandResponse;
+    if (result.status !== 'success') {
+        throw new HttpError(502, `Comando recusado pelo Blip (código ${result.reason?.code ?? 'desconhecido'})`);
+    }
+    return result.resource;
+}
+
+export const blipConfig: BotConnector = (credentials) => ({
+    async read(version) {
+        const resource = await runCommand(credentials, { method: 'get', uri: configurationUri(version) });
+        if (!isObject(resource)) throw new HttpError(502, `Configuração ${version} ilegível`);
+        return resource;
+    },
+    async write(version, config) {
+        await runCommand(credentials, {
+            method: 'set',
+            uri: configurationUri(version),
+            type: 'application/json',
+            resource: config,
+        });
+    },
+});

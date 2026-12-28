@@ -1,8 +1,10 @@
 // Dados sintéticos: seguem o formato INFERIDO, ainda não validado contra um bot real.
 export const DEMO_ENV = {
+  APP_PASSWORD: 'demo-local',
+  SESSION_SECRET: 'demo-session-secret',
   TRACE_INGEST_SECRET: 'demo-ingest',
+  CREDENTIALS_ENCRYPTION_KEY: 'cd'.repeat(32),
   CRON_SECRET: 'demo-cron',
-  BLIP_BOT_ID: 'bot-demo',
   PUBLIC_BASE_URL: 'http://localhost:5173',
   DATABASE_URL: '',
 };
@@ -44,4 +46,11 @@ export const demoTraces = [
       state('Exceções', 71, [action('SendMessage', 66)]),
     ],
   },
+];
+
+export const DEMO_BOT_KEY = 'Key ZGVtbzpkZW1v';
+
+export const demoBots = [
+  { botId: 'bot-demo', name: 'Bot de demonstração', traces: demoTraces },
+  { botId: 'bot-vendas', name: 'Bot de vendas (demo)', traces: demoTraces.slice(0, 1) },
 ];

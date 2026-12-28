@@ -8,7 +8,7 @@ Réplica standalone da [extensão Beholder](https://help.blip.ai/hc/pt-br/articl
 
 ```sh
 npm install
-npm run demo      # dados sintéticos, sem .env
+npm run demo      # dados sintéticos, sem .env; a senha está em dev/demo-data.ts
 npm run dev       # usa o .env; sem DATABASE_URL, grava em .pglite/
 npm test
 npm run build
@@ -21,7 +21,7 @@ No `npm run dev` o Blip não alcança o `localhost`: não ative o tracing aponta
 1. Crie o projeto na Vercel a partir deste repositório.
 2. Adicione o Neon pelo Marketplace, na região de São Paulo (a mesma das funções, `gru1`), e confirme que `DATABASE_URL` é a conexão com pool.
 3. Cadastre no painel da Vercel todas as variáveis de `.env.example` (o `.env` local não vai no deploy). `PUBLIC_BASE_URL` é o domínio de **produção**: URLs de preview exigem login e bloqueiam o Blip.
-4. Faça o deploy, abra o app e clique em **Ativar tracing**.
+4. Faça o deploy, entre com `APP_PASSWORD`, cadastre o bot em **Gerenciar bots** e clique em **Ativar tracing**.
 5. Republique o fluxo no Builder e envie uma mensagem ao bot de teste.
 
 As tabelas são criadas no primeiro acesso.
@@ -32,8 +32,9 @@ Com o primeiro trace real, abra **JSON bruto** e compare com `shared/trace.ts` e
 
 ## Observações
 
-- **O app não tem login:** quem souber a URL lê as conversas guardadas e liga ou desliga o tracing. Use só com dados de teste.
-- A URL de ingestão contém `TRACE_INGEST_SECRET`; quem acessa o Builder do bot consegue vê-la.
+- O app é protegido por `APP_PASSWORD`. Trocar a senha encerra as sessões abertas.
+- Cada bot tem a própria URL de ingestão, assinada com `TRACE_INGEST_SECRET`; quem acessa o Builder do bot consegue vê-la.
+- A chave de cada bot é cifrada com `CREDENTIALS_ENCRYPTION_KEY` (64 caracteres hexadecimais). Se ela mudar, os bots precisam ser cadastrados de novo.
 - Antes de trocar `PUBLIC_BASE_URL` ou `TRACE_INGEST_SECRET`, desative o tracing.
 - A limpeza roda uma vez por dia. Acima de 800 MB, os dias mais antigos são apagados antes dos 7 dias.
 - O plano Hobby da Vercel é restrito a uso não comercial.
