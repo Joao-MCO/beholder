@@ -1,1 +1,43 @@
 # beholder
+
+Réplica standalone da [extensão Beholder](https://help.blip.ai/hc/pt-br/articles/4474389377687-Extens%C3%A3o-Beholder) da Blip: recebe os traces do bot, guarda por 7 dias e mostra o caminho de cada mensagem pelos blocos.
+
+> O formato do trace foi inferido de clientes antigos e **ainda não foi validado com um bot real**.
+
+## Rodar
+
+```sh
+npm install
+npm run demo      # dados sintéticos, sem .env
+npm run dev       # usa o .env; sem DATABASE_URL, grava em .pglite/
+npm test
+npm run build
+```
+
+No `npm run dev` o Blip não alcança o `localhost`: não ative o tracing apontando para ele.
+
+## Publicar (Vercel Hobby + Neon Free)
+
+1. Crie o projeto na Vercel a partir deste repositório.
+2. Adicione o Neon pelo Marketplace, na região de São Paulo (a mesma das funções, `gru1`), e confirme que `DATABASE_URL` é a conexão com pool.
+3. Cadastre no painel da Vercel todas as variáveis de `.env.example` (o `.env` local não vai no deploy). `PUBLIC_BASE_URL` é o domínio de **produção**: URLs de preview exigem login e bloqueiam o Blip.
+4. Faça o deploy, abra o app e clique em **Ativar tracing**.
+5. Republique o fluxo no Builder e envie uma mensagem ao bot de teste.
+
+As tabelas são criadas no primeiro acesso.
+
+## Validar o protocolo (fase 0)
+
+Com o primeiro trace real, abra **JSON bruto** e compare com `shared/trace.ts` e `server/traces.ts`. Confira também o tamanho do payload (limite de 4,5 MB) e se os blocos, tempos, erros e ações aparecem certos. O arquivo tem dados pessoais: não o coloque no repositório sem anonimizar.
+
+## Observações
+
+- **O app não tem login:** quem souber a URL lê as conversas guardadas e liga ou desliga o tracing. Use só com dados de teste.
+- A URL de ingestão contém `TRACE_INGEST_SECRET`; quem acessa o Builder do bot consegue vê-la.
+- Antes de trocar `PUBLIC_BASE_URL` ou `TRACE_INGEST_SECRET`, desative o tracing.
+- A limpeza roda uma vez por dia. Acima de 800 MB, os dias mais antigos são apagados antes dos 7 dias.
+- O plano Hobby da Vercel é restrito a uso não comercial.
+
+## Ainda não feito
+
+Edição de contato e variáveis, zerar contexto, Tracking Mode e roteadores.
