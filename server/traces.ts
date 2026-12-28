@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { blockName, field, hasError, list, millis, text, actionsOf } from '../shared/trace.js';
+import { blockName, field, hasError, hasWarning, list, millis, text, actionsOf } from '../shared/trace.js';
 import type { TracePage, TraceSummary } from '../shared/types.js';
 import type { Db } from './db.js';
 import { ensureSchema, RETENTION_DAYS } from './schema.js';
 
-export function summarize(body: unknown): Omit<TraceSummary, 'id' | 'receivedAt'> {
+export function summarize(body: unknown): Omit<TraceSummary, 'id' | 'receivedAt' | 'botId'> {
   const trace = Array.isArray(body) ? body[0] : body;
   const states = list(field(trace, 'states'));
   const user = text(field(trace, 'user')).slice(0, 300);
@@ -12,13 +12,18 @@ export function summarize(body: unknown): Omit<TraceSummary, 'id' | 'receivedAt'
     name: blockName(state).slice(0, 200),
     elapsedMs: millis(field(state, 'elapsedMilliseconds')),
     error: hasError(state) || actionsOf(state).some(({ action }) => hasError(action)),
+    warning: hasWarning(state) || actionsOf(state).some(({ action }) => hasWarning(action)),
   }));
+  const traceActions = actionsOf(trace);
   return {
     user,
     channel: user.includes('@') ? user.slice(user.lastIndexOf('@') + 1).split('/')[0] : '',
     input: text(field(trace, 'input')).slice(0, 500),
     elapsedMs: millis(field(trace, 'elapsedMilliseconds')),
-    error: hasError(trace) || blocks.some((b) => b.error),
+    error: hasError(trace) || traceActions.some(({ action }) => hasError(action)) || blocks.some((b) => b.error),
+    warning:
+      hasWarning(trace) || traceActions.some(({ action }) => hasWarning(action)) || blocks.some((b) => b.warning),
+    actionCount: traceActions.length,
     blocks,
   };
 }
@@ -49,10 +54,10 @@ export interface TraceFilter {
   after?: { at: Date; id?: string };
 }
 
-export async function listTraces(db: Db, botId: string, filter: TraceFilter, limit = 50): Promise<TracePage> {
+export async function listTraces(db: Db, botIds: string | string[], filter: TraceFilter, limit = 50): Promise<TracePage> {
   await ensureSchema(db);
-  const params: unknown[] = [botId];
-  const where = ['bot_id = $1', `received_at >= now() - interval '${RETENTION_DAYS} days'`];
+  const params: unknown[] = [[botIds].flat()];
+  const where = ['bot_id = ANY($1)', `received_at >= now() - interval '${RETENTION_DAYS} days'`];
   const p = (value: unknown) => `$${params.push(value)}`;
 
   if (filter.user) where.push(`user_id ILIKE ${p(`%${filter.user.replace(/[\\%_]/g, '\\$&')}%`)}`);
@@ -70,16 +75,17 @@ export async function listTraces(db: Db, botId: string, filter: TraceFilter, lim
   }
 
   const order = filter.after ? 'ASC' : 'DESC';
-  const { rows } = await db.query<{ id: string; received_at: Date; summary: string }>(
-    `SELECT id, received_at, summary FROM traces WHERE ${where.join(' AND ')}
+  const { rows } = await db.query<{ id: string; bot_id: string; received_at: Date; summary: string }>(
+    `SELECT id, bot_id, received_at, summary FROM traces WHERE ${where.join(' AND ')}
      ORDER BY received_at ${order}, id ${order} LIMIT ${p(limit + 1)}`,
     params,
   );
   return {
     hasMore: rows.length > limit,
     items: rows.slice(0, limit).map((row) => ({
-      ...(JSON.parse(row.summary) as Omit<TraceSummary, 'id' | 'receivedAt'>),
+      ...(JSON.parse(row.summary) as Omit<TraceSummary, 'id' | 'receivedAt' | 'botId'>),
       id: row.id,
+      botId: row.bot_id,
       receivedAt: new Date(row.received_at).toISOString(),
     })),
   };

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { isObject, type Json } from '../shared/trace.js';
+import { gunzipSync } from 'node:zlib';
+import { field, isObject, list, text, type Json } from '../shared/trace.js';
+import type { BotSuggestion } from '../shared/types.js';
 import { HttpError } from './env.js';
 
 export type Version = 'working' | 'published';
@@ -15,7 +17,11 @@ export interface BotCredentials {
     authorizationKey: string;
 }
 
-export type BotConnector = (credentials: BotCredentials) => ConfigStore;
+export interface BotClient extends ConfigStore {
+    services(routerId: string): Promise<BotSuggestion[]>;
+}
+
+export type BotConnector = (credentials: BotCredentials) => BotClient;
 
 interface CommandResponse {
     status?: string;
@@ -39,6 +45,21 @@ const emptyWhenNeverSaved = (error: unknown) => {
 const commandsUrl = (tenant: string) => `https://${tenant ? `${tenant}.` : ''}http.msging.net/commands`;
 
 const configurationUri = (version: Version) => `/buckets/blip_portal:builder_${version}_configuration`;
+
+const ROUTER_CONTEXT_URI = '/buckets/bbd-router-context-v1';
+const MAX_CONTEXT_BYTES = 5_000_000;
+
+function routerServices(resource: unknown, routerId: string): BotSuggestion[] {
+    try {
+        const compressed = Buffer.from(text(field(resource, 'gz')), 'base64');
+        const context: unknown = JSON.parse(gunzipSync(compressed, { maxOutputLength: MAX_CONTEXT_BYTES }).toString());
+        return list(field(field(field(context, 'routers'), routerId), 'servicos'))
+            .map((service) => ({ botId: text(field(service, 'b')), name: text(field(service, 'n')) }))
+            .filter((suggestion) => suggestion.botId);
+    } catch {
+        return [];
+    }
+}
 
 async function runCommand({ tenant, authorizationKey }: BotCredentials, command: Json): Promise<unknown> {
     const response = await fetch(commandsUrl(tenant), {
@@ -73,5 +94,11 @@ export const blipConfig: BotConnector = (credentials) => ({
             type: 'application/json',
             resource: config,
         });
+    },
+    async services(routerId) {
+        const resource = await runCommand(credentials, { method: 'get', uri: ROUTER_CONTEXT_URI }).catch(
+            emptyWhenNeverSaved,
+        );
+        return routerServices(resource, routerId);
     },
 });

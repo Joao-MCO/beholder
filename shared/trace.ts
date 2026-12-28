@@ -23,6 +23,8 @@ export const millis = (v: unknown): number | null => (typeof v === 'number' && N
 
 export const hasError = (v: unknown): boolean => Boolean(field(v, 'error'));
 
+export const hasWarning = (v: unknown): boolean => Boolean(field(v, 'warning'));
+
 export function actionsOf(state: unknown) {
   return (['inputActions', 'outputActions'] as const).flatMap((phase) =>
     list(field(state, phase)).map((action) => ({ phase, action })),

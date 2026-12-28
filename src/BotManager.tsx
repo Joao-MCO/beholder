@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Bot } from '../shared/types';
+import type { Bot, BotSuggestion } from '../shared/types';
 import { api } from './api';
 
 interface Props {
@@ -14,6 +14,36 @@ export function BotManager({ bots, onChange, onClose }: Props) {
     const [removing, setRemoving] = useState('');
     const [isBusy, setIsBusy] = useState(false);
     const [error, setError] = useState('');
+    const [routerId, setRouterId] = useState('');
+    const [suggestions, setSuggestions] = useState<BotSuggestion[]>([]);
+    const [savedCount, setSavedCount] = useState(0);
+    const routers = bots.filter((bot) => !bot.routerId && bot.botId !== editing?.botId);
+
+    useEffect(() => {
+        setSuggestions([]);
+        if (!routerId) return;
+        let isStale = false;
+        api<BotSuggestion[]>(`bots?${new URLSearchParams({ suggest: routerId })}`).then(
+            (found) => !isStale && setSuggestions(found),
+            () => undefined,
+        );
+        return () => {
+            isStale = true;
+        };
+    }, [routerId]);
+
+    const unregistered = suggestions.filter((suggestion) => !bots.some((bot) => bot.botId === suggestion.botId));
+
+    function edit(bot?: Bot) {
+        setEditing(bot);
+        setRouterId(bot?.routerId ?? '');
+    }
+
+    function fillName(input: HTMLInputElement) {
+        const name = input.form?.elements.namedItem('name') as HTMLInputElement;
+        const suggestion = suggestions.find((candidate) => candidate.botId === input.value);
+        if (suggestion && !name.value) name.value = suggestion.name;
+    }
 
     useEffect(() => {
         if (!dialog.current?.open) dialog.current?.showModal();
@@ -44,8 +74,8 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                 : api('bots', { method: 'POST', body }),
         );
         if (!isSaved) return;
-        form.reset();
-        setEditing(undefined);
+        if (editing) edit(undefined);
+        setSavedCount((count) => count + 1);
     }
 
     async function remove(botId: string) {
@@ -76,7 +106,7 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                             </span>
                         ) : (
                             <span>
-                                <button onClick={() => setEditing(bot)}>Editar</button>
+                                <button onClick={() => edit(bot)}>Editar</button>
                                 <button onClick={() => setRemoving(bot.botId)}>Excluir</button>
                             </span>
                         )}
@@ -84,15 +114,40 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                 ))}
             </ul>
 
-            <form key={editing?.botId ?? 'new'} className="bot-form" onSubmit={save}>
+            <form key={`${editing?.botId ?? 'new'}:${savedCount}`} className="bot-form" onSubmit={save}>
                 <h3>{editing ? `Editar ${editing.name}` : 'Novo bot'}</h3>
+                <label>
+                    Roteador, se for um sub-bot
+                    <select name="routerId" value={routerId} onChange={(event) => setRouterId(event.target.value)}>
+                        <option value="">Nenhum</option>
+                        {routers.map((bot) => (
+                            <option key={bot.botId} value={bot.botId}>
+                                {bot.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
                 <label>
                     Nome
                     <input name="name" defaultValue={editing?.name} required maxLength={100} />
                 </label>
                 <label>
                     Identificador do bot
-                    <input name="botId" defaultValue={editing?.botId} readOnly={Boolean(editing)} required />
+                    <input
+                        name="botId"
+                        list="bot-suggestions"
+                        defaultValue={editing?.botId}
+                        readOnly={Boolean(editing)}
+                        onChange={(event) => fillName(event.target)}
+                        required
+                    />
+                    <datalist id="bot-suggestions">
+                        {unregistered.map((suggestion) => (
+                            <option key={suggestion.botId} value={suggestion.botId}>
+                                {suggestion.name}
+                            </option>
+                        ))}
+                    </datalist>
                 </label>
                 <label>
                     Tenant (contrato), se houver
@@ -113,7 +168,7 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                     {isBusy ? 'Conferindo no Blip…' : 'Salvar'}
                 </button>
                 {editing && (
-                    <button type="button" onClick={() => setEditing(undefined)}>
+                    <button type="button" onClick={() => edit(undefined)}>
                         Cancelar edição
                     </button>
                 )}

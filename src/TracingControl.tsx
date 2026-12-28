@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { TracingStatus, Usage } from '../shared/types';
 import { api } from './api';
 
-export function TracingControl({ botId }: { botId: string }) {
+export function TracingControl({ botId, isRouter = false }: { botId: string; isRouter?: boolean }) {
   const [status, setStatus] = useState<TracingStatus>();
   const [usage, setUsage] = useState<Usage>();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -36,10 +36,14 @@ export function TracingControl({ botId }: { botId: string }) {
 
   return (
     <div className="tracing">
-      {status && <span>Tracing {isActive ? 'ativo' : isPartial ? 'parcial' : 'inativo'}</span>}
+      {status && (!isRouter || isActive || isPartial) && (
+        <span>
+          {isRouter ? 'Tracing no próprio roteador' : 'Tracing'} {isActive ? 'ativo' : isPartial ? 'parcial' : 'inativo'}
+        </span>
+      )}
       {status && !isConfirming && (
         <>
-          {!isActive && (
+          {!isActive && !isRouter && (
             <button disabled={isBusy} onClick={() => setIsConfirming(true)}>
               Ativar tracing
             </button>

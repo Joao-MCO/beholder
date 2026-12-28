@@ -15,14 +15,33 @@ const PHASES = { inputActions: 'Entrada', outputActions: 'Saída' };
 
 const Raw = ({ value }: { value: unknown }) => <pre>{JSON.stringify(value, null, 2)}</pre>;
 
+function Actions({ source }: { source: unknown }) {
+  return actionsOf(source).map(({ phase, action }, index) => {
+    const type = text(field(action, 'type'));
+    const failure = text(field(action, 'error'));
+    const warning = text(field(action, 'warning'));
+    return (
+      <details key={index} className={failure ? 'action error' : 'action'} open={Boolean(failure || warning)}>
+        <summary>
+          {PHASES[phase]} · {LABELS[type.toLowerCase()] ?? (type || 'Ação')} ·{' '}
+          {ms(millis(field(action, 'elapsedMilliseconds')))}
+          {failure && ' · erro'}
+          {warning && ' · aviso'}
+        </summary>
+        <Raw value={action} />
+      </details>
+    );
+  });
+}
+
 interface Props {
-  botId: string;
   trace: TraceSummary;
   block: number;
   onClose: () => void;
 }
 
-export function TraceDetail({ botId, trace, block, onClose }: Props) {
+export function TraceDetail({ trace, block, onClose }: Props) {
+  const { botId } = trace;
   const dialog = useRef<HTMLDialogElement>(null);
   const [payload, setPayload] = useState<unknown>();
   const [error, setError] = useState('');
@@ -45,22 +64,15 @@ export function TraceDetail({ botId, trace, block, onClose }: Props) {
       </header>
       {error && <p role="alert">{error}</p>}
       {!error && payload === undefined && <p>Carregando…</p>}
+      {text(field(state ?? body, 'warning')) && <p className="warning">Aviso: {text(field(state ?? body, 'warning'))}</p>}
+      {block < 0 && actionsOf(body).length > 0 && (
+        <section aria-label="Ações do trace">
+          <Actions source={body} />
+        </section>
+      )}
       {state !== undefined && (
         <section aria-label={`Ações de ${blockName(state)}`}>
-          {actionsOf(state).map(({ phase, action }, index) => {
-            const type = text(field(action, 'type'));
-            const failed = text(field(action, 'error'));
-            return (
-              <details key={index} className={failed ? 'action error' : 'action'} open={Boolean(failed)}>
-                <summary>
-                  {PHASES[phase]} · {LABELS[type.toLowerCase()] ?? (type || 'Ação')} ·{' '}
-                  {ms(millis(field(action, 'elapsedMilliseconds')))}
-                  {failed && ' · erro'}
-                </summary>
-                <Raw value={action} />
-              </details>
-            );
-          })}
+          <Actions source={state} />
           {actionsOf(state).length === 0 && <p>Nenhuma ação neste bloco.</p>}
           <details>
             <summary>JSON do bloco</summary>

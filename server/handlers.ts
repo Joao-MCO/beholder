@@ -1,12 +1,12 @@
 import { isObject } from '../shared/trace.js';
 import { login, logoutCookie, requireSession } from './auth.js';
 import { blipConfig, type BotConnector } from './blip.js';
-import { botExists, createBot, deleteBot, findBot, listBots, updateBot } from './bots.js';
+import { botExists, createBot, deleteBot, findBot, listBots, subBotIds, updateBot } from './bots.js';
 import { getDb } from './db.js';
 import { botIdFromToken, env, HttpError, safeEqual, traceTarget } from './env.js';
 import { cleanup, STORAGE_LIMIT_MB, usedMb, ensureSchema } from './schema.js';
 import { getPayload, listTraces, saveTrace, type TraceFilter } from './traces.js';
-import { disableTracing, enableTracing, tracingStatus } from './tracing.js';
+import { disableTracing, enableTracing, forEachBot, tracingStatus } from './tracing.js';
 
 export const MAX_BODY_BYTES = 4_500_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,7 +82,11 @@ function botParam(request: Request): string {
 export const botsHandler = (connect: BotConnector) =>
   handler(['GET', 'POST', 'PUT', 'DELETE'], async (request) => {
     requireSession(request);
-    if (request.method === 'GET') return json(await listBots(getDb()));
+    if (request.method === 'GET') {
+      const routerId = new URL(request.url).searchParams.get('suggest');
+      if (!routerId) return json(await listBots(getDb()));
+      return json(await connect(await findBot(getDb(), routerId)).services(routerId));
+    }
     if (request.method === 'POST') {
       await createBot(getDb(), await jsonBody(request), connect);
       return json({ ok: true }, { status: 201 });
@@ -96,6 +100,17 @@ export const botsHandler = (connect: BotConnector) =>
   });
 
 export const bots = botsHandler(blipConfig);
+
+async function traceSources(request: Request): Promise<string[]> {
+  const params = new URL(request.url).searchParams;
+  const routerId = params.get('router');
+  if (!routerId) return [botParam(request)];
+  const sources = [routerId, ...(await subBotIds(getDb(), routerId))];
+  const chosen = params.get('bot');
+  if (!chosen) return sources;
+  if (!sources.includes(chosen)) throw new HttpError(400, 'Bot fora deste roteador');
+  return [chosen];
+}
 
 function date(value: string | null): Date | undefined {
   if (!value) return undefined;
@@ -125,7 +140,7 @@ export const traces = handler(['GET'], async (request) => {
     before: beforeAt && beforeId ? { at: beforeAt, id: beforeId } : undefined,
     after: afterAt ? { at: afterAt, id: uuid(q.get('afterId')) } : undefined,
   };
-  return json(await listTraces(getDb(), botParam(request), filter));
+  return json(await listTraces(getDb(), await traceSources(request), filter));
 });
 
 export const trace = handler(['GET'], async (request) => {
@@ -139,18 +154,45 @@ export const trace = handler(['GET'], async (request) => {
   return new Response(payload, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 });
 
+async function enabledFlag(body: Record<string, unknown>): Promise<boolean> {
+  if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');
+  return body.enabled;
+}
+
+async function botTracing(connect: BotConnector, botId: string, enabled?: boolean) {
+  const store = connect(await findBot(getDb(), botId));
+  const target = traceTarget(botId);
+  if (enabled !== undefined) await (enabled ? enableTracing : disableTracing)(getDb(), store, botId, target);
+  return tracingStatus(store, target);
+}
+
+async function routerTracing(connect: BotConnector, request: Request, routerId: string): Promise<Response> {
+  await findBot(getDb(), routerId);
+  const subBots = await subBotIds(getDb(), routerId);
+  if (request.method === 'GET') return json(await forEachBot(subBots, (botId) => botTracing(connect, botId)));
+  const body = await jsonBody(request);
+  const enabled = await enabledFlag(body);
+  const chosen = Array.isArray(body.bots) ? subBots.filter((botId) => (body.bots as unknown[]).includes(botId)) : [];
+  if (!chosen.length || chosen.length !== (body.bots as unknown[]).length) {
+    throw new HttpError(400, 'Escolha sub-bots deste roteador');
+  }
+  return json(await forEachBot(chosen, (botId) => botTracing(connect, botId, enabled)));
+}
+
 export const tracingHandler = (connect: BotConnector) =>
   handler(['GET', 'POST'], async (request) => {
     requireSession(request);
+    const routerId = new URL(request.url).searchParams.get('router');
+    if (routerId) return routerTracing(connect, request, routerId);
     const botId = botParam(request);
-    const store = connect(await findBot(getDb(), botId));
-    const target = traceTarget(botId);
+    let enabled: boolean | undefined;
     if (request.method === 'POST') {
-      const { enabled } = await jsonBody(request);
-      if (typeof enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');
-      await (enabled ? enableTracing : disableTracing)(getDb(), store, botId, target);
+      enabled = await enabledFlag(await jsonBody(request));
+      if (enabled && (await subBotIds(getDb(), botId)).length) {
+        throw new HttpError(409, 'Ative os sub-bots; o roteador não gera traces');
+      }
     }
-    return json({ botId, ...(await tracingStatus(store, target)) });
+    return json({ botId, ...(await botTracing(connect, botId, enabled)) });
   });
 
 export const tracing = tracingHandler(blipConfig);

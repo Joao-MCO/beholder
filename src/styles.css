@@ -31,3 +31,9 @@ pre { overflow: auto; font-size: .8rem; }
 .bot-list { list-style: none; padding: 0; }
 .bot-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .bot-form { display: grid; gap: .6rem; }
+.badge.warning { background: #b7791f; color: #fff; }
+.badge-bot { border: 1px solid var(--line); border-radius: 4px; padding: 0 .4rem; }
+p.warning { color: #b7791f; }
+.router { border: 1px solid var(--line); border-radius: 8px; margin-top: 1rem; }
+.router ul { list-style: none; padding: 0; }
+.router li, .router .actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: .35rem; }

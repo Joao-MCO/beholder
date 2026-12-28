@@ -15,6 +15,7 @@ interface BotRow {
     name: string;
     tenant: string;
     authorization_key: string;
+    router_id: string | null;
 }
 
 function textField(input: Json, field: string): string {
@@ -45,6 +46,25 @@ async function findRow(db: Db, botId: string): Promise<BotRow | undefined> {
     return rows[0];
 }
 
+export async function subBotIds(db: Db, routerId: string): Promise<string[]> {
+    await ensureSchema(db);
+    const { rows } = await db.query<{ bot_id: string }>(
+        'SELECT bot_id FROM bots WHERE router_id = $1 ORDER BY name, bot_id',
+        [routerId],
+    );
+    return rows.map((row) => row.bot_id);
+}
+
+async function validRouterId(db: Db, botId: string, routerId: string): Promise<string | null> {
+    if (!routerId) return null;
+    if (routerId === botId) throw new HttpError(400, 'Um bot não pode ser o próprio roteador');
+    const router = await findRow(db, routerId);
+    if (!router) throw new HttpError(400, 'Roteador não cadastrado');
+    if (router.router_id) throw new HttpError(400, 'O roteador escolhido é sub-bot de outro');
+    if ((await subBotIds(db, botId)).length) throw new HttpError(400, 'Um roteador não pode ser sub-bot');
+    return routerId;
+}
+
 export const botExists = async (db: Db, botId: string) => Boolean(await findRow(db, botId));
 
 export async function findBot(db: Db, botId: string): Promise<BotCredentials> {
@@ -55,8 +75,8 @@ export async function findBot(db: Db, botId: string): Promise<BotCredentials> {
 
 export async function listBots(db: Db): Promise<Bot[]> {
     await ensureSchema(db);
-    const { rows } = await db.query<BotRow>('SELECT bot_id, name, tenant FROM bots ORDER BY name, bot_id');
-    return rows.map((row) => ({ botId: row.bot_id, name: row.name, tenant: row.tenant }));
+    const { rows } = await db.query<BotRow>('SELECT bot_id, name, tenant, router_id FROM bots ORDER BY name, bot_id');
+    return rows.map((row) => ({ botId: row.bot_id, name: row.name, tenant: row.tenant, routerId: row.router_id }));
 }
 
 export async function createBot(db: Db, input: Json, connect: BotConnector): Promise<void> {
@@ -66,11 +86,12 @@ export async function createBot(db: Db, input: Json, connect: BotConnector): Pro
     const tenant = validTenant(input);
     const authorizationKey = validAuthorizationKey(textField(input, 'authorizationKey'));
     if (await botExists(db, botId)) throw new HttpError(409, 'Bot já cadastrado');
+    const routerId = await validRouterId(db, botId, textField(input, 'routerId'));
     await connect({ botId, tenant, authorizationKey }).read('working');
     const { rows } = await db.query(
-        `INSERT INTO bots (bot_id, name, tenant, authorization_key) VALUES ($1, $2, $3, $4)
+        `INSERT INTO bots (bot_id, name, tenant, authorization_key, router_id) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (bot_id) DO NOTHING RETURNING bot_id`,
-        [botId, name, tenant, encryptSecret(authorizationKey, botId)],
+        [botId, name, tenant, encryptSecret(authorizationKey, botId), routerId],
     );
     if (!rows.length) throw new HttpError(409, 'Bot já cadastrado');
 }
@@ -82,12 +103,17 @@ export async function updateBot(db: Db, botId: string, input: Json, connect: Bot
     const newKey = textField(input, 'authorizationKey');
     if (!newKey && tenant !== current.tenant) throw new HttpError(400, 'Informe a chave para trocar o tenant');
     const authorizationKey = newKey ? validAuthorizationKey(newKey) : current.authorizationKey;
+    const routerId =
+        'routerId' in input
+            ? await validRouterId(db, botId, textField(input, 'routerId'))
+            : ((await findRow(db, botId))?.router_id ?? null);
     await connect({ botId, tenant, authorizationKey }).read('working');
-    await db.query('UPDATE bots SET name = $2, tenant = $3, authorization_key = $4 WHERE bot_id = $1', [
+    await db.query('UPDATE bots SET name = $2, tenant = $3, authorization_key = $4, router_id = $5 WHERE bot_id = $1', [
         botId,
         name,
         tenant,
         encryptSecret(authorizationKey, botId),
+        routerId,
     ]);
 }
 
@@ -96,14 +122,25 @@ async function isSendingTraces(store: ConfigStore): Promise<boolean> {
     return configs.some((config) => String(config.TraceTarget ?? '').includes(INGEST_PATH));
 }
 
-export async function deleteBot(db: Db, botId: string, connect: BotConnector): Promise<void> {
+async function assertNotSending(db: Db, botId: string, connect: BotConnector, message: string): Promise<void> {
     const store = connect(await findBot(db, botId));
     const isSending = await isSendingTraces(store).catch(() => {
         throw new HttpError(409, 'Não foi possível confirmar no Blip que o tracing está inativo');
     });
-    if (isSending) {
-        throw new HttpError(409, 'O bot ainda envia traces para o Beholder. Ative e desative o tracing antes de excluir.');
+    if (isSending) throw new HttpError(409, message);
+}
+
+export async function deleteBot(db: Db, botId: string, connect: BotConnector): Promise<void> {
+    await assertNotSending(
+        db,
+        botId,
+        connect,
+        'O bot ainda envia traces para o Beholder. Ative e desative o tracing antes de excluir.',
+    );
+    for (const subBotId of await subBotIds(db, botId)) {
+        await assertNotSending(db, subBotId, connect, `Desative o tracing de ${subBotId} antes de excluir o roteador.`);
     }
+    await db.query('UPDATE bots SET router_id = NULL WHERE router_id = $1', [botId]);
     await db.query('DELETE FROM traces WHERE bot_id = $1', [botId]);
     await db.query('DELETE FROM tracing_backup WHERE bot_id = $1', [botId]);
     await db.query('DELETE FROM bots WHERE bot_id = $1', [botId]);

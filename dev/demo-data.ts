@@ -46,11 +46,20 @@ export const demoTraces = [
       state('Exceções', 71, [action('SendMessage', 66)]),
     ],
   },
+  {
+    user: 'usuario-aviso@0mn.io',
+    input: 'Aviso de exemplo',
+    elapsedMilliseconds: 90,
+    warning: 'Resposta lenta no fluxo',
+    outputActions: [action('ProcessHttp', 70)],
+    states: [state('Menu', 20)],
+  },
 ];
 
 export const DEMO_BOT_KEY = 'Key ZGVtbzpkZW1v';
 
 export const demoBots = [
-  { botId: 'bot-demo', name: 'Bot de demonstração', traces: demoTraces },
-  { botId: 'bot-vendas', name: 'Bot de vendas (demo)', traces: demoTraces.slice(0, 1) },
+  { botId: 'roteador-demo', name: 'Roteador de demonstração', routerId: '', traces: [] },
+  { botId: 'bot-demo', name: 'Bot de demonstração', routerId: 'roteador-demo', traces: demoTraces },
+  { botId: 'bot-vendas', name: 'Bot de vendas (demo)', routerId: 'roteador-demo', traces: demoTraces.slice(0, 1) },
 ];

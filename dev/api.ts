@@ -16,6 +16,7 @@ function demoConnector(): BotConnector {
     write: async (version, config) => {
       configs.set(`${botId}:${version}`, config);
     },
+    services: async () => [{ botId: 'bot-suporte', name: 'Bot de suporte (demo)' }],
   });
 }
 
@@ -66,8 +67,8 @@ export function devApi(): Plugin {
       seeded = true;
       const { createBot } = await server.ssrLoadModule('/server/bots.ts');
       const { saveTrace } = await server.ssrLoadModule('/server/traces.ts');
-      for (const { botId, name, traces } of demoBots) {
-        await createBot(dbModule.getDb(), { botId, name, authorizationKey: DEMO_BOT_KEY }, connect);
+      for (const { botId, name, routerId, traces } of demoBots) {
+        await createBot(dbModule.getDb(), { botId, name, routerId, authorizationKey: DEMO_BOT_KEY }, connect);
         for (const body of traces) await saveTrace(dbModule.getDb(), botId, JSON.stringify(body), body);
       }
     }

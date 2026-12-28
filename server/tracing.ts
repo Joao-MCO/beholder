@@ -1,10 +1,11 @@
 import type { Json } from '../shared/trace.js';
+import type { BulkTracingResult } from '../shared/types.js';
 import type { ConfigStore, Version } from './blip.js';
 import type { Db } from './db.js';
-import { INGEST_PATH } from './env.js';
+import { HttpError, INGEST_PATH } from './env.js';
 import { ensureSchema } from './schema.js';
 
-const KEYS = ['TraceTargetType', 'TraceMode', 'TraceTarget'] as const;
+const KEYS = ['TraceTargetType', 'TraceMode', 'TraceTarget', 'TraceCacheMode'] as const;
 const VERSIONS: Version[] = ['working', 'published'];
 
 const pick = (config: Json): Json => Object.fromEntries(KEYS.filter((k) => k in config).map((k) => [k, config[k]]));
@@ -36,7 +37,13 @@ export async function enableTracing(db: Db, store: ConfigStore, botId: string, t
     );
   }
   for (const { version, config } of configs) {
-    await store.write(version, { ...config, TraceTargetType: 'Http', TraceMode: 'All', TraceTarget: target });
+    await store.write(version, {
+      ...config,
+      TraceTargetType: 'Http',
+      TraceMode: 'All',
+      TraceTarget: target,
+      TraceCacheMode: '0',
+    });
   }
 }
 
@@ -55,4 +62,20 @@ export async function disableTracing(db: Db, store: ConfigStore, botId: string, 
     // Só descarta o backup do que foi de fato restaurado.
     await db.query('DELETE FROM tracing_backup WHERE bot_id = $1 AND version = $2', [botId, version]);
   }
+}
+
+export function forEachBot(
+  botIds: string[],
+  run: (botId: string) => Promise<{ working: boolean; published: boolean }>,
+): Promise<BulkTracingResult[]> {
+  return Promise.all(
+    botIds.map(async (botId) => {
+      try {
+        return { botId, ...(await run(botId)) };
+      } catch (error) {
+        const message = error instanceof HttpError ? error.message : 'Falha ao falar com o Blip';
+        return { botId, working: false, published: false, error: message };
+      }
+    }),
+  );
 }

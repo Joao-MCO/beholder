@@ -4,7 +4,7 @@ import { startTraceFeed } from './traceFeed';
 
 const page = (id: string): TracePage => ({
     hasMore: true,
-    items: [{ id, receivedAt: '2026-01-01T00:00:00.000Z', user: '', channel: '', input: '', elapsedMs: null, error: false, blocks: [] }],
+    items: [{ id, receivedAt: '2026-01-01T00:00:00.000Z', user: '', channel: '', input: '', elapsedMs: null, error: false, blocks: [], botId: 'bot', warning: false, actionCount: 0 }],
 });
 
 function deferred() {

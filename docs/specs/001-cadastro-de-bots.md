@@ -32,6 +32,7 @@ Cadastrar os chatbots pela própria aplicação e alternar entre eles, sem edita
 - Excluir é recusado enquanto o tracing estiver ativo ou se o Blip não responder. A tela pede confirmação, e os traces do bot são apagados junto.
 - Variáveis de ambiente: `DATABASE_URL`, `PUBLIC_BASE_URL`, `TRACE_INGEST_SECRET`, `CRON_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`, `APP_PASSWORD` e `SESSION_SECRET`. As três `BLIP_*` deixam de existir.
 - O modo de demonstração nunca chama o Blip real.
+- A ativação grava as mesmas quatro variáveis da extensão oficial (`TraceTargetType`, `TraceMode`, `TraceTarget` e `TraceCacheMode`) e a desativação restaura as quatro (`tests/server.test.ts`).
 
 ## Critérios de aceite
 

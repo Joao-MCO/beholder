@@ -26,6 +26,17 @@ No `npm run dev` o Blip não alcança o `localhost`: não ative o tracing aponta
 
 As tabelas são criadas no primeiro acesso.
 
+## Roteadores
+
+O fluxo roda nos sub-bots, então é neles que o tracing precisa ser ativado.
+
+1. Cadastre o roteador em **Gerenciar bots**.
+2. Cadastre cada sub-bot usado, com a chave dele, escolhendo o roteador no formulário. Os identificadores que o roteador conhece aparecem como sugestão, quando existirem.
+3. Selecione o roteador, marque os sub-bots e clique em **Ativar marcados**.
+4. Republique o fluxo de cada sub-bot no Builder. Recarregue antes a guia do Builder que já estiver aberta.
+
+Ativar grava `TraceTargetType`, `TraceMode`, `TraceTarget` e `TraceCacheMode`, e tira os traces do bot da extensão oficial até você desativar. Cada sub-bot pertence a um roteador por vez. A visão do roteador mostra tudo o que os sub-bots vinculados enviam, inclusive conversas vindas de outros roteadores que usem o mesmo sub-bot.
+
 ## Validar o protocolo (fase 0)
 
 Com o primeiro trace real, abra **JSON bruto** e compare com `shared/trace.ts` e `server/traces.ts`. Confira também o tamanho do payload (limite de 4,5 MB) e se os blocos, tempos, erros e ações aparecem certos. O arquivo tem dados pessoais: não o coloque no repositório sem anonimizar.
@@ -41,4 +52,4 @@ Com o primeiro trace real, abra **JSON bruto** e compare com `shared/trace.ts` e
 
 ## Ainda não feito
 
-Edição de contato e variáveis, zerar contexto, Tracking Mode e roteadores.
+Edição de contato e variáveis, zerar contexto e Tracking Mode.

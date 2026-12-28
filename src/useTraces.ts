@@ -3,7 +3,7 @@ import type { TracePage } from '../shared/types';
 import { api } from './api';
 import { startTraceFeed, type FeedState, type Filters } from './traceFeed';
 
-export function useTraces(botId: string, filters: Filters) {
+export function useTraces(botId: string, filters: Filters, isRouter = false) {
     const [state, setState] = useState<FeedState>();
     const [error, setError] = useState('');
     const feed = useRef<ReturnType<typeof startTraceFeed>>(undefined);
@@ -12,6 +12,7 @@ export function useTraces(botId: string, filters: Filters) {
         setState(undefined);
         const current = startTraceFeed({
             botId,
+            isRouter,
             filters,
             fetchPage: (path) => api<TracePage>(path),
             onChange: setState,
@@ -20,7 +21,7 @@ export function useTraces(botId: string, filters: Filters) {
         });
         feed.current = current;
         return current.stop;
-    }, [botId, filters]);
+    }, [botId, filters, isRouter]);
 
     const loadOlder = useCallback(() => feed.current?.loadOlder(), []);
 

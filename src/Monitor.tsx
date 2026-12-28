@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import type { TraceSummary } from '../shared/types';
+import type { Bot, TraceSummary } from '../shared/types';
 import { TraceCard } from './TraceCard';
 import { TraceDetail } from './TraceDetail';
 import type { Filters } from './traceFeed';
 import { useTraces } from './useTraces';
 
-const NO_FILTERS = { user: '', channel: '', from: '', to: '', errorsOnly: false };
+const NO_FILTERS = { user: '', channel: '', from: '', to: '', errorsOnly: false, bot: '' };
 
-export function Monitor({ botId }: { botId: string }) {
+export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[] }) {
+  const isRouter = subBots.length > 0;
+  const botName = (id: string) => (isRouter ? (subBots.find((bot) => bot.botId === id)?.name ?? id) : undefined);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [userText, setUserText] = useState('');
   const [channels, setChannels] = useState<string[]>([]);
   const [selected, setSelected] = useState<{ trace: TraceSummary; block: number }>();
-  const { items, hasMore, error, isLoading, loadOlder } = useTraces(botId, filters);
+  const { items, hasMore, error, isLoading, loadOlder } = useTraces(botId, filters, isRouter);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -34,6 +36,19 @@ export function Monitor({ botId }: { botId: string }) {
     <>
       <fieldset className="filters">
         <legend>Filtros</legend>
+        {isRouter && (
+          <label>
+            Sub-bot
+            <select value={filters.bot} onChange={(event) => set({ bot: event.target.value })}>
+              <option value="">Todos</option>
+              {subBots.map((bot) => (
+                <option key={bot.botId} value={bot.botId}>
+                  {bot.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           ID do usuário
           <input type="search" value={userText} onChange={(event) => setUserText(event.target.value)} />
@@ -66,11 +81,11 @@ export function Monitor({ botId }: { botId: string }) {
       {!isLoading && items.length === 0 && <p className="center">Nenhum trace nos últimos 7 dias para estes filtros.</p>}
 
       {items.map((trace) => (
-        <TraceCard key={trace.id} trace={trace} onSelect={(block) => setSelected({ trace, block })} />
+        <TraceCard key={trace.id} trace={trace} botName={botName(trace.botId)} onSelect={(block) => setSelected({ trace, block })} />
       ))}
       {hasMore && <button onClick={loadOlder}>Carregar mais antigos</button>}
 
-      {selected && <TraceDetail botId={botId} {...selected} onClose={() => setSelected(undefined)} />}
+      {selected && <TraceDetail {...selected} onClose={() => setSelected(undefined)} />}
     </>
   );
 }

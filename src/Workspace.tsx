@@ -3,6 +3,7 @@ import type { Bot } from '../shared/types';
 import { api } from './api';
 import { BotManager } from './BotManager';
 import { Monitor } from './Monitor';
+import { RouterTracing } from './RouterTracing';
 import { TracingControl } from './TracingControl';
 
 const STORED_BOT = 'beholder.bot';
@@ -23,6 +24,9 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
     }, [loadBots]);
 
     const selected = bots?.find((bot) => bot.botId === selectedId) ?? bots?.[0];
+
+    const subBots = bots?.filter((bot) => bot.routerId === selected?.botId) ?? [];
+    const isRouter = subBots.length > 0;
 
     function select(botId: string) {
         localStorage.setItem(STORED_BOT, botId);
@@ -52,9 +56,10 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
             {error && <p role="alert">{error}</p>}
             {bots?.length === 0 && <p className="center">Cadastre um bot em “Gerenciar bots” para começar.</p>}
             {selected && (
-                <div key={selected.botId}>
-                    <TracingControl botId={selected.botId} />
-                    <Monitor botId={selected.botId} />
+                <div key={`${selected.botId}:${subBots.map((bot) => bot.botId).join()}`}>
+                    <TracingControl botId={selected.botId} isRouter={isRouter} />
+                    {isRouter && <RouterTracing routerId={selected.botId} subBots={subBots} />}
+                    <Monitor botId={selected.botId} subBots={subBots} />
                 </div>
             )}
 

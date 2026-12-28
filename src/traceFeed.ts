@@ -9,6 +9,7 @@ export interface Filters {
     from?: string;
     to?: string;
     errorsOnly?: boolean;
+    bot?: string;
 }
 
 export interface FeedState {
@@ -18,6 +19,7 @@ export interface FeedState {
 
 export interface FeedOptions {
     botId: string;
+    isRouter?: boolean;
     filters: Filters;
     fetchPage: (path: string) => Promise<TracePage>;
     onChange: (state: FeedState) => void;
@@ -25,8 +27,12 @@ export interface FeedOptions {
     isPaused?: () => boolean;
 }
 
-function tracesPath(botId: string, filters: Filters, cursor: Record<string, string> = {}) {
-    const params = new URLSearchParams({ ...cursor, bot: botId });
+function tracesPath(
+    { botId, isRouter, filters }: Pick<FeedOptions, 'botId' | 'isRouter' | 'filters'>,
+    cursor: Record<string, string> = {},
+) {
+    const params = new URLSearchParams({ ...cursor, [isRouter ? 'router' : 'bot']: botId });
+    if (isRouter && filters.bot) params.set('bot', filters.bot);
     if (filters.user) params.set('user', filters.user);
     if (filters.channel) params.set('channel', filters.channel);
     if (filters.from) params.set('from', new Date(filters.from).toISOString());
@@ -35,7 +41,8 @@ function tracesPath(botId: string, filters: Filters, cursor: Record<string, stri
     return `traces?${params}`;
 }
 
-export function startTraceFeed({ botId, filters, fetchPage, onChange, onError, isPaused }: FeedOptions) {
+export function startTraceFeed({ botId, isRouter, filters, fetchPage, onChange, onError, isPaused }: FeedOptions) {
+    const source = { botId, isRouter, filters };
     let state: FeedState = { items: [], hasMore: false };
     let isStopped = false;
     let isLoaded = false;
@@ -54,11 +61,11 @@ export function startTraceFeed({ botId, filters, fetchPage, onChange, onError, i
     async function poll() {
         try {
             if (!isLoaded) {
-                const page = await fetchPage(tracesPath(botId, filters));
+                const page = await fetchPage(tracesPath(source));
                 isLoaded = true;
                 publish({ items: page.items, hasMore: page.hasMore });
             } else if (!isPaused?.()) {
-                const found = await fetchSince(state.items, (cursor) => fetchPage(tracesPath(botId, filters, cursor)));
+                const found = await fetchSince(state.items, (cursor) => fetchPage(tracesPath(source, cursor)));
                 publish({ ...state, items: mergeTraces(state.items, found) });
             }
             if (!isStopped) onError('');
@@ -73,7 +80,7 @@ export function startTraceFeed({ botId, filters, fetchPage, onChange, onError, i
         if (!oldest) return;
         try {
             const cursor = { beforeAt: oldest.receivedAt, beforeId: oldest.id };
-            const page = await fetchPage(tracesPath(botId, filters, cursor));
+            const page = await fetchPage(tracesPath(source, cursor));
             publish({ items: mergeTraces(state.items, page.items), hasMore: page.hasMore });
         } catch (error) {
             report(error);

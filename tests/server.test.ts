@@ -132,16 +132,22 @@ describe('ativação', () => {
   };
 
   beforeEach(() => {
-    configs = { working: { outra: 1 }, published: { outra: 2, TraceMode: 'Disabled', TraceTarget: 'https://antigo' } };
+    configs = { working: { outra: 1 }, published: { outra: 2, TraceMode: 'Disabled', TraceTarget: 'https://antigo', TraceCacheMode: '5' } };
     writes = 0;
     failRead = '';
   });
 
-  it('mescla só as três chaves e restaura o original, mesmo reativando', async () => {
+  it('mescla só as quatro chaves e restaura o original, mesmo reativando', async () => {
     const original = structuredClone(configs);
     await enableTracing(db, store, BOT, TARGET);
     await enableTracing(db, store, BOT, TARGET);
-    expect(configs.working).toEqual({ outra: 1, TraceTargetType: 'Http', TraceMode: 'All', TraceTarget: TARGET });
+    expect(configs.working).toEqual({
+      outra: 1,
+      TraceTargetType: 'Http',
+      TraceMode: 'All',
+      TraceTarget: TARGET,
+      TraceCacheMode: '0',
+    });
     await disableTracing(db, store, BOT, TARGET);
     expect(configs).toEqual(original);
   });
