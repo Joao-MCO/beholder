@@ -27,7 +27,7 @@ Cadastrar os chatbots pela própria aplicação e alternar entre eles, sem edita
 - `tenant` aceita só letras minúsculas, números e hífen. A URL é montada no servidor: `https://{tenant}.http.msging.net/commands`, ou `https://http.msging.net/commands` sem tenant.
 - A chave é cifrada no banco (AES-256-GCM), nunca é devolvida pela API nem registrada em log.
 - Na edição, chave em branco mantém a atual. Trocar o tenant exige informar a chave de novo.
-- Ao salvar, a conexão é testada apenas com leitura.
+- Ao salvar, a conexão é testada apenas com leitura. Configuração nunca salva no Builder (código 67) conta como vazia (`server/blip.spec.ts`).
 - A assinatura da URL de ingestão é um HMAC do `botId` com `TRACE_INGEST_SECRET`.
 - Excluir é recusado enquanto o tracing estiver ativo ou se o Blip não responder. A tela pede confirmação, e os traces do bot são apagados junto.
 - Variáveis de ambiente: `DATABASE_URL`, `PUBLIC_BASE_URL`, `TRACE_INGEST_SECRET`, `CRON_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`, `APP_PASSWORD` e `SESSION_SECRET`. As três `BLIP_*` deixam de existir.

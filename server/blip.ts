@@ -23,6 +23,19 @@ interface CommandResponse {
     reason?: { code?: number };
 }
 
+const RESOURCE_NOT_FOUND = 67;
+
+class CommandRefusedError extends HttpError {
+    constructor(public code?: number) {
+        super(502, `Comando recusado pelo Blip (código ${code ?? 'desconhecido'})`);
+    }
+}
+
+const emptyWhenNeverSaved = (error: unknown) => {
+    if (error instanceof CommandRefusedError && error.code === RESOURCE_NOT_FOUND) return {};
+    throw error;
+};
+
 const commandsUrl = (tenant: string) => `https://${tenant ? `${tenant}.` : ''}http.msging.net/commands`;
 
 const configurationUri = (version: Version) => `/buckets/blip_portal:builder_${version}_configuration`;
@@ -40,14 +53,16 @@ async function runCommand({ tenant, authorizationKey }: BotCredentials, command:
     if (!response.ok) throw new HttpError(502, `Blip respondeu HTTP ${response.status}`);
     const result = (await response.json()) as CommandResponse;
     if (result.status !== 'success') {
-        throw new HttpError(502, `Comando recusado pelo Blip (código ${result.reason?.code ?? 'desconhecido'})`);
+        throw new CommandRefusedError(result.reason?.code);
     }
     return result.resource;
 }
 
 export const blipConfig: BotConnector = (credentials) => ({
     async read(version) {
-        const resource = await runCommand(credentials, { method: 'get', uri: configurationUri(version) });
+        const resource = await runCommand(credentials, { method: 'get', uri: configurationUri(version) }).catch(
+            emptyWhenNeverSaved,
+        );
         if (!isObject(resource)) throw new HttpError(502, `Configuração ${version} ilegível`);
         return resource;
     },
