@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.pglite/
+.env
+.env.*
+!.env.example
+.omc/
