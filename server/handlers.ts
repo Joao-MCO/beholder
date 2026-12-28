@@ -1,0 +1,122 @@
+import { isObject } from '../shared/trace.js';
+import { blipConfig, type ConfigStore } from './blip.js';
+import { getDb } from './db.js';
+import { env, HttpError, safeEqual, traceTarget } from './env.js';
+import { cleanup, STORAGE_LIMIT_MB, usedMb, ensureSchema } from './schema.js';
+import { getPayload, listTraces, saveTrace, type TraceFilter } from './traces.js';
+import { disableTracing, enableTracing, tracingStatus } from './tracing.js';
+
+export const MAX_BODY_BYTES = 4_500_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const json = (body: unknown, init?: ResponseInit) => {
+  const response = Response.json(body, init);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+};
+
+function handler(methods: string[], run: (request: Request) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    try {
+      if (!methods.includes(request.method)) throw new HttpError(405, 'Método não permitido');
+      return await run(request);
+    } catch (error) {
+      if (error instanceof HttpError) return json({ error: error.message }, { status: error.status });
+      // Só o tipo do erro: a mensagem pode carregar payload, chave ou URL de ingestão.
+      console.error('Erro interno:', error instanceof Error ? error.name : typeof error);
+      return json({ error: 'Erro interno' }, { status: 500 });
+    }
+  };
+}
+
+/** Exigir JSON impede que um formulário de outro site dispare ações. */
+async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  if (!request.headers.get('content-type')?.startsWith('application/json')) {
+    throw new HttpError(415, 'Envie application/json');
+  }
+  const body: unknown = await request.json().catch(() => null);
+  if (!isObject(body)) throw new HttpError(400, 'Corpo inválido');
+  return body;
+}
+
+export const ingest = handler(['POST'], async (request) => {
+  const token = new URL(request.url).pathname.split('/').pop() ?? '';
+  if (!safeEqual(token, env('TRACE_INGEST_SECRET'))) throw new HttpError(404, 'Não encontrado');
+  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) throw new HttpError(413, 'Trace muito grande');
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new HttpError(413, 'Trace muito grande');
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, 'JSON inválido');
+  }
+  await saveTrace(getDb(), env('BLIP_BOT_ID'), raw, body);
+  return new Response(null, { status: 204 });
+});
+
+function date(value: string | null): Date | undefined {
+  if (!value) return undefined;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) throw new HttpError(400, 'Data inválida');
+  return parsed;
+}
+
+function uuid(value: string | null): string | undefined {
+  if (!value) return undefined;
+  if (!UUID.test(value)) throw new HttpError(400, 'Identificador inválido');
+  return value;
+}
+
+export const traces = handler(['GET'], async (request) => {
+  const q = new URL(request.url).searchParams;
+  const beforeAt = date(q.get('beforeAt'));
+  const beforeId = uuid(q.get('beforeId'));
+  const afterAt = date(q.get('afterAt'));
+  const filter: TraceFilter = {
+    user: q.get('user') ?? undefined,
+    channel: q.get('channel') ?? undefined,
+    from: date(q.get('from')),
+    to: date(q.get('to')),
+    errorsOnly: q.get('errors') === '1',
+    before: beforeAt && beforeId ? { at: beforeAt, id: beforeId } : undefined,
+    after: afterAt ? { at: afterAt, id: uuid(q.get('afterId')) } : undefined,
+  };
+  return json(await listTraces(getDb(), env('BLIP_BOT_ID'), filter));
+});
+
+export const trace = handler(['GET'], async (request) => {
+  const q = new URL(request.url).searchParams;
+  const id = uuid(q.get('id'));
+  const at = date(q.get('at'));
+  if (!id || !at) throw new HttpError(400, 'Informe id e at');
+  const payload = await getPayload(getDb(), env('BLIP_BOT_ID'), id, at);
+  if (payload === null) throw new HttpError(404, 'Trace não encontrado ou expirado');
+  return new Response(payload, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+});
+
+export const tracingHandler = (store: ConfigStore) =>
+  handler(['GET', 'POST'], async (request) => {
+      const botId = env('BLIP_BOT_ID');
+    const target = traceTarget();
+    if (request.method === 'POST') {
+      const { enabled } = await jsonBody(request);
+      if (typeof enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');
+      await (enabled ? enableTracing : disableTracing)(getDb(), store, botId, target);
+    }
+    return json({ botId, ...(await tracingStatus(store, target)) });
+  });
+
+export const tracing = tracingHandler(blipConfig);
+
+export const usage = handler(['GET'], async () => {
+  await ensureSchema(getDb());
+  return json({ usedMb: await usedMb(getDb()), limitMb: STORAGE_LIMIT_MB });
+});
+
+export const cleanupHandler = handler(['GET'], async (request) => {
+  if (!safeEqual(request.headers.get('authorization') ?? '', `Bearer ${env('CRON_SECRET')}`)) {
+    throw new HttpError(401, 'Não autorizado');
+  }
+  return json({ dropped: await cleanup(getDb()) });
+});

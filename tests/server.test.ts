@@ -1,0 +1,169 @@
+import { PGlite } from '@electric-sql/pglite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { ConfigStore } from '../server/blip';
+import { setDb, type Db } from '../server/db';
+import * as h from '../server/handlers';
+import { cleanup, ensureSchema } from '../server/schema';
+import { listTraces, saveTrace, summarize } from '../server/traces';
+import { disableTracing, enableTracing } from '../server/tracing';
+import type { Json } from '../shared/trace';
+import type { TracePage, TraceSummary } from '../shared/types';
+import { fetchSince, mergeTraces } from '../src/live';
+
+let db: Db;
+const BOT = 'bot-teste';
+
+beforeEach(async () => {
+  Object.assign(process.env, {
+    BLIP_BOT_ID: BOT,
+    TRACE_INGEST_SECRET: 'segredo-ingestao',
+    CRON_SECRET: 'segredo-cron',
+    PUBLIC_BASE_URL: 'https://exemplo.test',
+  });
+  db = new PGlite() as unknown as Db;
+  setDb(db);
+  await ensureSchema(db);
+});
+
+const req = (path: string, init?: RequestInit) => new Request(`https://exemplo.test/api/${path}`, init);
+const post = (path: string, body: string, headers: Record<string, string> = {}) =>
+  req(path, { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...headers } });
+const count = async () => Number((await db.query<{ n: string }>('SELECT count(*) AS n FROM traces')).rows[0].n);
+
+describe('ingestão', () => {
+  const send = (body: string, token = 'segredo-ingestao') => h.ingest(post(`ingest/${token}`, body));
+
+  it('guarda o JSON bruto mesmo em formato inesperado', async () => {
+    for (const body of ['{"qualquer":{"coisa":1}}', '[1,2]', '{"States":"não é lista","User":5}', '{"input":"a\\u0000b"}']) {
+      expect((await send(body)).status).toBe(204);
+    }
+    expect(await count()).toBe(4);
+  });
+
+  it('lê chaves em PascalCase e marca erro de ação', () => {
+    const s = summarize({ User: 'a@wa.gw.msging.net', States: [{ OutputActions: [{ Error: 'x' }] }] });
+    expect(s).toMatchObject({ channel: 'wa.gw.msging.net', error: true });
+  });
+
+  it('recusa token errado, JSON inválido e corpo grande', async () => {
+    expect((await send('{}', 'errado')).status).toBe(404);
+    expect((await send('não é json')).status).toBe(400);
+    expect((await send(JSON.stringify({ a: 'x'.repeat(h.MAX_BODY_BYTES) }))).status).toBe(413);
+    expect(await count()).toBe(0);
+  });
+});
+
+describe('limpeza', () => {
+  it('exige o segredo do cron e falha fechado sem variável', async () => {
+    expect((await h.cleanupHandler(req('cleanup'))).status).toBe(401);
+    const ok = await h.cleanupHandler(req('cleanup', { headers: { authorization: 'Bearer segredo-cron' } }));
+    expect(ok.status).toBe(200);
+    delete process.env.CRON_SECRET;
+    const closed = await h.cleanupHandler(req('cleanup', { headers: { authorization: 'Bearer ' } }));
+    expect(closed.status).toBe(500);
+  });
+});
+
+describe('retenção e paginação', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
+  it('esconde e apaga o que passou de 7 dias', async () => {
+    const old = daysAgo(10);
+    await ensureSchema(db, old);
+    await db.query(
+      `INSERT INTO traces VALUES (gen_random_uuid(), $1, $2, 'u', '', false, '{"blocks":[]}', '{}')`,
+      [old.toISOString(), BOT],
+    );
+    await saveTrace(db, BOT, '{}', {});
+    expect((await listTraces(db, BOT, {})).items).toHaveLength(1);
+    expect((await cleanup(db)).length).toBeGreaterThan(0);
+    expect(await count()).toBe(1);
+  });
+
+  it('perto do limite apaga dias antigos, nunca o de hoje', async () => {
+    await saveTrace(db, BOT, '{}', {});
+    await cleanup(db, new Date(), 0);
+    expect(await count()).toBe(1);
+  });
+
+  it('rajada concorrente chega sem perda nem duplicata, inclusive paginando', async () => {
+    const fetchPage = async (cursor: Record<string, string>): Promise<TracePage> =>
+      listTraces(db, BOT, { after: { at: new Date(cursor.afterAt), id: cursor.afterId } });
+    let seen: TraceSummary[] = [];
+    await Promise.all(Array.from({ length: 70 }, () => saveTrace(db, BOT, '{}', {})));
+    seen = mergeTraces(seen, await fetchSince(seen, fetchPage));
+    await Promise.all(Array.from({ length: 70 }, () => saveTrace(db, BOT, '{}', {})));
+    seen = mergeTraces(seen, await fetchSince(seen, fetchPage));
+    expect(new Set(seen.map((t) => t.id)).size).toBe(140);
+    expect(seen).toHaveLength(140);
+
+    // Confirmado com atraso: horário anterior ao mais novo já visto.
+    const late = new Date(Date.parse(seen[0].receivedAt) - 3_000).toISOString();
+    await db.query(`INSERT INTO traces VALUES (gen_random_uuid(), $1, $2, 'u', '', false, '{"blocks":[]}', '{}')`, [late, BOT]);
+    expect(mergeTraces(seen, await fetchSince(seen, fetchPage))).toHaveLength(141);
+  });
+
+  it('pagina o histórico e trata curingas do filtro como texto', async () => {
+    for (let i = 0; i < 3; i++) await saveTrace(db, BOT, '{}', { user: `u${i}` });
+    const first = await listTraces(db, BOT, {}, 2);
+    const last = first.items[1];
+    const rest = await listTraces(db, BOT, { before: { at: new Date(last.receivedAt), id: last.id } }, 2);
+    expect([first.hasMore, rest.items.length, rest.hasMore]).toEqual([true, 1, false]);
+    expect((await listTraces(db, BOT, { user: '%' })).items).toHaveLength(0);
+  });
+});
+
+describe('ativação', () => {
+  const TARGET = 'https://exemplo.test/api/ingest/segredo';
+  let configs: Record<string, Json>;
+  let writes: number;
+  let failRead: string;
+  const store: ConfigStore = {
+    read: async (v) => {
+      if (v === failRead) throw new Error('falha');
+      return structuredClone(configs[v]);
+    },
+    write: async (v, c) => {
+      writes++;
+      configs[v] = c;
+    },
+  };
+
+  beforeEach(() => {
+    configs = { working: { outra: 1 }, published: { outra: 2, TraceMode: 'Disabled', TraceTarget: 'https://antigo' } };
+    writes = 0;
+    failRead = '';
+  });
+
+  it('mescla só as três chaves e restaura o original, mesmo reativando', async () => {
+    const original = structuredClone(configs);
+    await enableTracing(db, store, BOT, TARGET);
+    await enableTracing(db, store, BOT, TARGET);
+    expect(configs.working).toEqual({ outra: 1, TraceTargetType: 'Http', TraceMode: 'All', TraceTarget: TARGET });
+    await disableTracing(db, store, BOT, TARGET);
+    expect(configs).toEqual(original);
+  });
+
+  it('mantém o backup original quando a URL de ingestão muda', async () => {
+    const original = structuredClone(configs);
+    const NEW_TARGET = 'https://novo.test/api/ingest/outro';
+    await enableTracing(db, store, BOT, TARGET);
+    await enableTracing(db, store, BOT, NEW_TARGET);
+    await disableTracing(db, store, BOT, NEW_TARGET);
+    expect(configs).toEqual(original);
+  });
+
+  it('não grava nada se uma leitura falhar', async () => {
+    failRead = 'published';
+    await expect(enableTracing(db, store, BOT, TARGET)).rejects.toThrow();
+    await expect(disableTracing(db, store, BOT, TARGET)).rejects.toThrow();
+    expect(writes).toBe(0);
+  });
+
+  it('não sobrescreve um destino trocado por outra pessoa', async () => {
+    await enableTracing(db, store, BOT, TARGET);
+    configs.working.TraceTarget = 'https://de-outra-pessoa';
+    await disableTracing(db, store, BOT, TARGET);
+    expect(configs.working.TraceTarget).toBe('https://de-outra-pessoa');
+  });
+});
