@@ -8,6 +8,20 @@
     window.close();
   }
 
+  function describeUpdate({ name, tenant, existing }, router) {
+    if (!existing) return '';
+    const changes = ['será atualizado'];
+    if (existing.name !== name) changes.push(`mantém o nome "${existing.name}"`);
+    if (existing.routerId !== router) changes.push(`roteador atual: ${existing.routerId ?? 'nenhum'}`);
+    if (existing.tenant !== tenant) changes.push(`tenant atual: ${existing.tenant || 'nenhum'}`);
+    return `: ${changes.join(', ')}`;
+  }
+
+  function isProduction({ botId, name, existing }) {
+    if (existing?.environment) return existing.environment === 'production';
+    return needsConfirmation({ shortName: botId, longName: name });
+  }
+
   element('approve').addEventListener('click', () => decide(true));
   element('cancel').addEventListener('click', () => decide(false));
 
@@ -17,14 +31,13 @@
     return;
   }
   element('summary').textContent = `Roteador ${value.router}: ${value.bots.length} bot(s)`;
-  for (const { botId, name, tenant } of value.bots) {
+  for (const bot of value.bots) {
+    const { botId, name, tenant } = bot;
     const item = document.createElement('li');
-    item.textContent = `${name} (${botId}${tenant ? `, ${tenant}` : ''})`;
+    item.textContent = `${name} (${botId}${tenant ? `, ${tenant}` : ''})${describeUpdate(bot, value.router)}`;
     element('bots').append(item);
   }
-  const productionCount = value.bots.filter(({ botId, name }) =>
-    needsConfirmation({ shortName: botId, longName: name }),
-  ).length;
+  const productionCount = value.bots.filter(isProduction).length;
   if (productionCount) {
     element('production').textContent = `${productionCount} parecem ser de produção.`;
     element('production').hidden = false;

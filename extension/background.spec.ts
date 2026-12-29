@@ -25,6 +25,8 @@ let listener: Listener;
 let closeWindow: (windowId: number) => void;
 let openedUrls: string[];
 let calledPaths: string[];
+let registeredBots: object[];
+let isAlreadyRegistered: boolean;
 
 declare const chrome: { windows: { create(options: { url: string }): Promise<{ id: number }> } };
 
@@ -42,9 +44,14 @@ beforeEach(async () => {
     const stored = new Map<string, unknown>();
     openedUrls = [];
     calledPaths = [];
+    registeredBots = [];
+    isAlreadyRegistered = false;
     vi.stubGlobal('importScripts', () => {});
-    vi.stubGlobal('fetch', async (url: string) => {
-        calledPaths.push(url.split('/api/')[1]);
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const path = url.split('/api/')[1];
+        if (path === 'bots' && init?.method === 'GET') return Response.json(registeredBots);
+        calledPaths.push(path);
+        if (path === 'bots' && isAlreadyRegistered) return Response.json({}, { status: 409 });
         return Response.json([{ working: true, published: true }]);
     });
     vi.stubGlobal('chrome', {
@@ -125,6 +132,29 @@ describe('activation approval', () => {
         const { value: id } = await send(authorization);
         expect((await send({ type: 'describe', id }, confirmation)).value).toEqual({ router: 'router', bots: [listed] });
         expect((await send({ type: 'describe', id })).error).toBe('Mensagem recusada');
+    });
+
+    it('tells the window which bots are already registered', async () => {
+        const existing = { name: 'Nome atual', tenant: 'outro', routerId: 'antigo', environment: 'production' };
+        registeredBots = [{ botId: 'formdev', ...existing }];
+        const { value: id } = await send(authorization);
+        expect((await send({ type: 'describe', id }, confirmation)).value).toEqual({
+            router: 'router',
+            bots: [{ ...listed, existing }],
+        });
+    });
+
+    it('does not update a bot that was not approved as an update', async () => {
+        await authorize(true);
+        isAlreadyRegistered = true;
+        expect((await send(activation)).error).toContain('já está cadastrado');
+        expect(calledPaths).toEqual(['bots']);
+    });
+
+    it('does not open the window when the registered bots cannot be read', async () => {
+        vi.stubGlobal('fetch', async () => Response.json({ error: 'Sem sessão' }, { status: 401 }));
+        expect((await send(authorization)).error).toBe('Sem sessão');
+        expect(openedUrls).toEqual([]);
     });
 
     it('allows one pending request per tab', async () => {

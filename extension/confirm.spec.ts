@@ -47,6 +47,18 @@ describe('confirmation window', () => {
         expect(page.element('approve').disabled).toBe(false);
     });
 
+    it('shows what an update changes and trusts the registered environment', async () => {
+        const existing = { name: 'Atual', tenant: 'antigo', routerId: null, environment: 'test' };
+        const page = await openConfirmation({
+            value: { router: 'rota', bots: [{ botId: 'vendasprd', name: 'Vendas', tenant: 'contrato', existing }] },
+        });
+
+        expect(page.element('bots').textContent).toBe(
+            'Vendas (vendasprd, contrato): será atualizado, mantém o nome "Atual", roteador atual: nenhum, tenant atual: antigo',
+        );
+        expect(page.element('production').hidden).toBe(true);
+    });
+
     it.each([
         ['approve', true],
         ['cancel', false],

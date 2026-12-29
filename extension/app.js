@@ -28,22 +28,30 @@
       return true;
     }
 
-    async function register(router, bot) {
+    async function listBots() {
+      return assertOk(await call('GET', 'bots'));
+    }
+
+    async function register(router, bot, registeredName) {
       const registration = { ...bot, routerId: router };
       const created = await call('POST', 'bots', registration);
       if (created.status !== 409) return assertOk(created);
-      return assertOk(await call('PUT', `bots?bot=${encodeURIComponent(bot.botId)}`, registration));
+      if (registeredName === undefined) {
+        throw new Error(`${bot.botId} já está cadastrado. Liste os sub-bots e confirme de novo`);
+      }
+      const update = { ...registration, name: registeredName };
+      return assertOk(await call('PUT', `bots?bot=${encodeURIComponent(bot.botId)}`, update));
     }
 
-    async function activate(router, bot) {
-      await register(router, bot);
+    async function activate(router, bot, registeredName) {
+      await register(router, bot, registeredName);
       const request = { enabled: true, bots: [bot.botId] };
       const [result] = assertOk(await call('POST', `tracing?router=${encodeURIComponent(router)}`, request));
       if (result.error) throw new Error(result.error);
       if (!result.working || !result.published) throw new Error('O Blip não confirmou a ativação');
     }
 
-    return { hasSession, activate };
+    return { hasSession, listBots, activate };
   }
 
   function isPortalSender(url) {

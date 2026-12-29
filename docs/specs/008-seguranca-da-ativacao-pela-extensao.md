@@ -1,6 +1,6 @@
 # 008 — Segurança da ativação pela extensão
 
-**Status:** draft
+**Status:** done
 
 ## Objetivo
 
@@ -25,18 +25,18 @@ Não sobrescrever um bot já cadastrado sem avisar e reconhecer bots de produç�
 
 ## Critérios de aceite
 
-- [ ] A janela recebe quais bots já existem. (`extension/background.spec.ts`)
-- [ ] A janela mostra a atualização e a troca de roteador. (`extension/confirm.spec.ts`)
-- [ ] Atualizar pela extensão não troca o nome nem o ambiente. (`extension/lib.spec.ts`)
-- [ ] Um `409` não aprovado como atualização não gera `PUT`. (`extension/background.spec.ts`)
-- [ ] `environment` inválido é recusado e o valor é devolvido na lista. (`server/bots.spec.ts`)
+- [x] A janela recebe quais bots já existem. (`extension/background.spec.ts`)
+- [x] A janela mostra a atualização e a troca de roteador. (`extension/confirm.spec.ts`)
+- [x] Atualizar pela extensão não troca o nome nem o ambiente. (`extension/lib.spec.ts`)
+- [x] Um `409` não aprovado como atualização não gera `PUT`. (`extension/background.spec.ts`)
+- [x] `environment` inválido é recusado e o valor é devolvido na lista. (`server/bots.spec.ts`)
 
 ## Tarefas (cada uma começa pelo teste vermelho)
 
-- [ ] Campo `environment` no banco, na API e na tela.
-- [ ] Consulta dos cadastrados no processo de fundo.
-- [ ] Avisos na janela de confirmação.
-- [ ] Manter o nome na atualização.
+- [x] Campo `environment` no banco, na API e na tela.
+- [x] Consulta dos cadastrados no processo de fundo.
+- [x] Avisos na janela de confirmação.
+- [x] Manter o nome na atualização.
 
 ## Riscos
 

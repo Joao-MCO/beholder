@@ -88,7 +88,7 @@ interface Bot {
 
 interface AppClient {
     hasSession(): Promise<boolean>;
-    activate(router: string, bot: Bot): Promise<void>;
+    activate(router: string, bot: Bot, registeredName?: string): Promise<void>;
 }
 
 interface Flow {
@@ -226,10 +226,15 @@ describe('calls to the Beholder app', () => {
         expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({ enabled: true, bots: ['formdev'] });
     });
 
-    it('updates an already registered sub-bot without error', async () => {
+    it('updates an approved sub-bot keeping the registered name and environment', async () => {
         const fetcher = fetcherOf(reply(409), reply(200), activated());
-        await appModule.createApp(fetcher, BASE).activate('router', bot);
+        await appModule.createApp(fetcher, BASE).activate('router', bot, 'Nome cadastrado');
         expect(callsOf(fetcher)[1]).toBe(`PUT ${BASE}/api/bots?bot=formdev include`);
+        expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
+            ...bot,
+            name: 'Nome cadastrado',
+            routerId: 'router',
+        });
     });
 
     it('surfaces the app errors', async () => {

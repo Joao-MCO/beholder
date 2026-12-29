@@ -33,7 +33,14 @@ function authorize(tabId, { router, bots }) {
     const pending = await pendingRequests();
     if (pending.some(([, request]) => request.tabId === tabId)) throw new Error(alreadyOpen);
     const id = crypto.randomUUID();
-    const listed = bots.map(({ botId, name, tenant }) => ({ botId, name, tenant }));
+    const registered = await app.listBots();
+    const listed = bots.map(({ botId, name, tenant }) => {
+      const current = registered.find((candidate) => candidate.botId === botId);
+      if (!current) return { botId, name, tenant };
+      const { name: currentName, routerId, tenant: currentTenant, environment } = current;
+      const existing = { name: currentName, routerId, tenant: currentTenant, environment };
+      return { botId, name, tenant, existing };
+    });
     const request = { tabId, router, bots: listed, decision: 'pending' };
     await storage.set({ [requestKey(id)]: request });
     const url = chrome.runtime.getURL(`confirm.html?id=${id}`);
@@ -53,9 +60,9 @@ async function decide({ id, approved }) {
   const isApproved = approved === true;
   if (isApproved) {
     const expiresAt = Date.now() + APPROVAL_MS;
-    const approvals = request.bots.map(({ botId, tenant }) => [
+    const approvals = request.bots.map(({ botId, tenant, existing }) => [
       approvalKey(request.tabId, botId),
-      { router: request.router, tenant, expiresAt },
+      { router: request.router, tenant, expiresAt, registeredName: existing?.name },
     ]);
     await storage.set(Object.fromEntries(approvals));
   }
@@ -69,6 +76,7 @@ function consumeApproval(tabId, router, bot) {
     const isApproved = approval?.router === router && approval.tenant === bot.tenant && approval.expiresAt > Date.now();
     if (!isApproved) throw new Error(NOT_CONFIRMED);
     await storage.remove(key);
+    return approval;
   });
 }
 
@@ -79,8 +87,8 @@ async function answerPortal(message, tabId) {
     const request = await read(requestKey(message.id));
     return { value: request?.tabId === tabId ? request.decision : 'denied' };
   }
-  await consumeApproval(tabId, message.router, message.bot);
-  await app.activate(message.router, message.bot);
+  const { registeredName } = await consumeApproval(tabId, message.router, message.bot);
+  await app.activate(message.router, message.bot, registeredName);
   return { value: true };
 }
 
