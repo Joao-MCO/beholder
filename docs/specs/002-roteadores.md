@@ -9,7 +9,7 @@ Na página de um roteador no portal da Blip, escolher sub-bots em uma lista que 
 ## O que se sabe
 
 - O fluxo roda nos sub-bots: no teste, a resposta a um "Oi" no roteador veio do `formprd`. Ativar só o roteador não produz traces.
-- A extensão oficial mostra por mensagem `owner`, `user` (identidade de túnel), `input`, `states`, ações de entrada e saída também no nível do trace, `warning` e `error`. O trace real recebido pelo nosso app tem o mesmo formato, e traz também `afterStateChangedActions` e `localCustomActions` nos blocos (vazios nesse teste), que o app ainda não exibe.
+- A extensão oficial mostra por mensagem `owner`, `user` (identidade de túnel), `input`, `states`, ações de entrada e saída também no nível do trace, `warning` e `error`. O trace real recebido pelo nosso app tem o mesmo formato, e traz também `afterStateChangedActions` e `localCustomActions` nos blocos (vazios nesse teste).
 - A ativação só vale depois que o fluxo do sub-bot é publicado no Builder (confirmado no teste com `identificacaoprd1`).
 - O portal recusa registro de plugin pelas configurações avançadas. O acesso é por uma extensão do Chrome que usa a conexão do próprio portal.
 - `get lime://<roteador>@msging.net/configuration/caller` devolve os sub-bots (`identity`, `shortName`, `longName`, `tenantId`), sem chaves.
@@ -65,6 +65,7 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - [x] Marcar todos ativa em lotes de 5, na extensão e no servidor. (`extension/lib.spec.ts`, `server/router.spec.ts`)
 - [x] Sem sessão no app, a extensão pede o login e não busca chaves. (`extension/lib.spec.ts`)
 - [x] Mensagem fora do formato é recusada pelo processo de fundo. (`extension/lib.spec.ts`)
+- [x] Ações de `afterStateChangedActions` e `localCustomActions` aparecem no bloco e sinalizam erro e aviso. (`shared/trace.spec.ts`)
 - [x] Os sub-bots não aparecem na lista de bots do app. (`src/botList.spec.ts`)
 - [x] Uma mensagem de teste gera um trace real visível no app. (teste manual em homologação)
 

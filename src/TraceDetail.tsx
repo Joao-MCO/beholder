@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { actionsOf, blockName, field, list, millis, text } from '../shared/trace';
+import { actionsOf, blockName, field, list, millis, text, type ActionPhase } from '../shared/trace';
 import type { TraceSummary } from '../shared/types';
 import { api } from './api';
 import { ms } from './TraceCard';
@@ -11,7 +11,12 @@ const LABELS: Record<string, string> = {
   processhttp: 'Requisição HTTP',
 };
 
-const PHASES = { inputActions: 'Entrada', outputActions: 'Saída' };
+const PHASES: Record<ActionPhase, string> = {
+  inputActions: 'Entrada',
+  outputActions: 'Saída',
+  afterStateChangedActions: 'Após mudar de bloco',
+  localCustomActions: 'Ação local',
+};
 
 const Raw = ({ value }: { value: unknown }) => <pre>{JSON.stringify(value, null, 2)}</pre>;
 

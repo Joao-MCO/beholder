@@ -25,8 +25,12 @@ export const hasError = (v: unknown): boolean => Boolean(field(v, 'error'));
 
 export const hasWarning = (v: unknown): boolean => Boolean(field(v, 'warning'));
 
+const ACTION_PHASES = ['inputActions', 'outputActions', 'afterStateChangedActions', 'localCustomActions'] as const;
+
+export type ActionPhase = (typeof ACTION_PHASES)[number];
+
 export function actionsOf(state: unknown) {
-  return (['inputActions', 'outputActions'] as const).flatMap((phase) =>
+  return ACTION_PHASES.flatMap((phase) =>
     list(field(state, phase)).map((action) => ({ phase, action })),
   );
 }
