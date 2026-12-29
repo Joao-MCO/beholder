@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-Aplicar o Manual da Marca Shark Dev ao app e à extensão, sem mudar comportamento.
+Aplicar o Manual da Marca Shark Dev ao app e à extensão. O painel da extensão começa recolhido para não cobrir o portal.
 
 ## Contrato
 
@@ -19,6 +19,8 @@ Sem rota ou mensagem nova.
 - Rosa é marca, ação principal e seleção, sempre com texto azul por cima. Erro usa vermelho e a palavra "erro".
 - O app segue o tema claro ou escuro do sistema; o cabeçalho e o login são sempre azuis.
 - O painel da extensão fica isolado do CSS do portal.
+- Na página do roteador, a extensão mostra só um botão redondo com o símbolo da Shark Dev. O clique abre o painel.
+- O botão **Minimizar** volta ao ícone sem perder a lista, as marcações nem o andamento.
 
 ## Critérios de aceite
 
@@ -26,6 +28,7 @@ Sem rota ou mensagem nova.
 - [x] O painel e a janela de confirmação seguem a identidade, e elementos ocultos continuam ocultos. (conferido em prévia)
 - [x] Os testes existentes continuam passando.
 - [x] Extensão conferida no portal real. (teste manual)
+- [x] O painel começa recolhido, abre pelo ícone e minimiza mantendo o estado. (`extension/panel.spec.ts`)
 
 ## Riscos
 

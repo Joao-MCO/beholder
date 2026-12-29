@@ -73,6 +73,27 @@ describe('extension panel', () => {
         expect(panel.activateAll.mock.calls[0][0]).toMatchObject({ router: 'rota', children: [children[1]] });
     });
 
+    it('starts as an icon, opens on click and minimizes without losing the list', async () => {
+        const panel = await openPanel();
+        const labelled = (label: string) =>
+            panel.root.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement;
+        const content = panel.root.querySelector('.panel') as HTMLElement;
+
+        expect(content.hidden).toBe(true);
+        expect(labelled('Abrir Beholder').hidden).toBe(false);
+        expect(labelled('Abrir Beholder').querySelector('svg')).not.toBeNull();
+
+        labelled('Abrir Beholder').click();
+        expect(content.hidden).toBe(false);
+        expect(labelled('Abrir Beholder').hidden).toBe(true);
+        await panel.listSubBots();
+
+        labelled('Minimizar').click();
+        expect(content.hidden).toBe(true);
+        expect(labelled('Abrir Beholder').hidden).toBe(false);
+        expect(panel.root.querySelectorAll('label')).toHaveLength(2);
+    });
+
     it('marks every sub-bot and summarizes the outcome', async () => {
         const result = { status: 'done', activated: ['Vendas'], noAccess: [], failed: [{ name: 'suporte', message: 'x' }] };
         const panel = await openPanel(undefined, result);

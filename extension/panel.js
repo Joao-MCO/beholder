@@ -73,6 +73,10 @@
       border: 1px solid #2a2b4d; border-top: 3px solid #f551b1; border-radius: 12px; box-shadow: 0 12px 32px #0007; }
     .title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
     .title svg { width: 22px; height: 22px; }
+    .launcher { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+      background: #121528; border: 2px solid #f551b1; box-shadow: 0 8px 24px #0007; }
+    .launcher svg { width: 28px; height: 28px; }
+    .minimize { margin-left: auto; width: 28px; height: 28px; padding: 0; line-height: 1; }
     button { font: inherit; font-weight: 600; color: inherit; background: #1b1c36; border: 1px solid #6c6e92;
       border-radius: 8px; padding: 7px 10px; cursor: pointer; }
     button:hover:not(:disabled) { border-color: #f551b1; }
@@ -88,7 +92,7 @@
     .output { max-height: 20vh; overflow: auto; white-space: pre-line; color: #b6b8d2; }
   `;
 
-  function createTitle() {
+  function createSymbol() {
     const namespace = 'http://www.w3.org/2000/svg';
     const symbol = document.createElementNS(namespace, 'svg');
     const shape = document.createElementNS(namespace, 'path');
@@ -97,19 +101,47 @@
     shape.setAttribute('fill', '#F551B1');
     shape.setAttribute('d', SYMBOL_PATH);
     symbol.append(shape);
-    const title = createElement('div', { className: 'title' });
-    title.append(symbol, 'Beholder');
-    return title;
+    return symbol;
   }
 
-  function mountPanel(panel) {
+  function createIconButton(className, label, content) {
+    const button = createElement('button', { className, title: label });
+    button.setAttribute('aria-label', label);
+    button.append(content);
+    return button;
+  }
+
+  function createCollapsible(panel) {
+    const launcher = createIconButton('launcher', 'Abrir Beholder', createSymbol());
+    const minimizeButton = createIconButton('minimize', 'Minimizar', '–');
+    const title = createElement('div', { className: 'title' });
+    title.append(createSymbol(), 'Beholder', minimizeButton);
+    panel.prepend(title);
+    const setOpen = (isOpen) => {
+      panel.hidden = !isOpen;
+      launcher.hidden = isOpen;
+      launcher.setAttribute('aria-expanded', String(isOpen));
+    };
+    launcher.addEventListener('click', () => {
+      setOpen(true);
+      minimizeButton.focus();
+    });
+    minimizeButton.addEventListener('click', () => {
+      setOpen(false);
+      launcher.focus();
+    });
+    setOpen(false);
+    return [launcher, panel];
+  }
+
+  function mountPanel(elements) {
     const host = createElement('div');
     host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483647';
     const shadow = host.attachShadow({ mode: 'open' });
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLES);
     shadow.adoptedStyleSheets = [sheet];
-    shadow.append(panel);
+    shadow.append(...elements);
     document.body.append(host);
     return host;
   }
@@ -177,8 +209,8 @@
       refreshActivateButton();
     });
     list.addEventListener('change', refreshActivateButton);
-    panel.append(createTitle(), loadButton, selectAllButton, list, activateButton, output);
-    const host = mountPanel(panel);
+    panel.append(loadButton, selectAllButton, list, activateButton, output);
+    const host = mountPanel(createCollapsible(panel));
     const showOnlyOnRouterPage = () => {
       host.style.display = isRouterPage(location.pathname) ? 'block' : 'none';
     };
