@@ -44,7 +44,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
       {status && !isConfirming && (
         <>
           {!isActive && !isRouter && (
-            <button disabled={isBusy} onClick={() => setIsConfirming(true)}>
+            <button className="primary" disabled={isBusy} onClick={() => setIsConfirming(true)}>
               Ativar tracing
             </button>
           )}
@@ -58,7 +58,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
       {isConfirming && (
         <span role="group" aria-label="Confirmar ativação">
           Isso altera a configuração working e published do bot.
-          <button onClick={() => apply(true)}>Confirmar</button>
+          <button className="primary" onClick={() => apply(true)}>Confirmar</button>
           <button onClick={() => setIsConfirming(false)}>Cancelar</button>
         </span>
       )}

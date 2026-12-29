@@ -58,30 +58,76 @@
     return [...lines, ...failures].join('\n');
   }
 
-  function createElement(tag, properties, style = '') {
-    const element = Object.assign(document.createElement(tag), properties);
-    element.style.cssText = style;
-    return element;
+  function createElement(tag, properties) {
+    return Object.assign(document.createElement(tag), properties);
+  }
+
+  const SYMBOL_PATH =
+    'M381.85 261.65L370.17 279.31L390.22 292.57C392.38 293.99 392.96 296.89 391.54 299.04L365.00 339.18L357.21 334.03L368.89 316.37L348.84 303.11C346.68 301.69 346.09 298.79 347.52 296.64L374.05 256.50ZZM365.02 287.11L357.89 297.89L374.04 308.57L381.17 297.79Z';
+
+  const STYLES = `
+    :host { all: initial; }
+    [hidden] { display: none !important; }
+    .panel { width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 14px; box-sizing: border-box;
+      font: 13px/1.45 'Cera Pro', 'Beholder Montserrat', Montserrat, system-ui, sans-serif; color: #f4f4f8; background: #121528;
+      border: 1px solid #2a2b4d; border-top: 3px solid #f551b1; border-radius: 12px; box-shadow: 0 12px 32px #0007; }
+    .title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+    .title svg { width: 22px; height: 22px; }
+    button { font: inherit; font-weight: 600; color: inherit; background: #1b1c36; border: 1px solid #6c6e92;
+      border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: #f551b1; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .primary { background: #f551b1; border-color: #f551b1; color: #121528; }
+    .primary:hover:not(:disabled) { background: #f56bbc; }
+    :focus-visible { outline: 2px solid #faa2d5; outline-offset: 2px; }
+    .list { max-height: 40vh; overflow: auto; }
+    .list:not(:empty) { border: 1px solid #2a2b4d; border-radius: 8px; padding: 4px; }
+    label { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
+    label:hover { background: #1b1c36; }
+    input { accent-color: #f551b1; margin: 0; }
+    .output { max-height: 20vh; overflow: auto; white-space: pre-line; color: #b6b8d2; }
+  `;
+
+  function createTitle() {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const symbol = document.createElementNS(namespace, 'svg');
+    const shape = document.createElementNS(namespace, 'path');
+    symbol.setAttribute('viewBox', '323.19 251.50 92.68 92.68');
+    symbol.setAttribute('aria-hidden', 'true');
+    shape.setAttribute('fill', '#F551B1');
+    shape.setAttribute('d', SYMBOL_PATH);
+    symbol.append(shape);
+    const title = createElement('div', { className: 'title' });
+    title.append(symbol, 'Beholder');
+    return title;
+  }
+
+  function mountPanel(panel) {
+    const host = createElement('div');
+    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483647';
+    const shadow = host.attachShadow({ mode: 'open' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLES);
+    shadow.adoptedStyleSheets = [sheet];
+    shadow.append(panel);
+    document.body.append(host);
+    return host;
   }
 
   function createOption(child, index) {
     const { botId, name } = subBotOf(child);
-    const label = createElement('label', {}, 'display:block;white-space:nowrap');
+    const label = createElement('label');
     label.append(createElement('input', { type: 'checkbox', value: String(index) }), ` ${name} (${botId})`);
     return label;
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    const panel = createElement(
-      'div',
-      {},
-      'position:fixed;left:16px;bottom:16px;z-index:2147483647;background:#111;color:#fff;padding:12px;border-radius:8px;font:14px sans-serif;width:320px;display:flex;flex-direction:column;gap:8px',
-    );
+    const panel = createElement('div', { className: 'panel' });
     const loadButton = createElement('button', { textContent: 'Listar sub-bots' });
     const selectAllButton = createElement('button', { textContent: 'Marcar todos', hidden: true });
-    const list = createElement('div', {}, 'max-height:40vh;overflow:auto');
-    const activateButton = createElement('button', { textContent: 'Ativar marcados', disabled: true });
-    const output = createElement('div', {}, 'max-height:20vh;overflow:auto;white-space:pre-line');
+    const list = createElement('div', { className: 'list' });
+    const activateButton = createElement('button', { textContent: 'Ativar marcados', disabled: true, className: 'primary' });
+    const output = createElement('div', { className: 'output' });
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Sub-bots');
     output.setAttribute('role', 'status');
@@ -131,10 +177,10 @@
       refreshActivateButton();
     });
     list.addEventListener('change', refreshActivateButton);
-    panel.append(loadButton, selectAllButton, list, activateButton, output);
-    document.body.append(panel);
+    panel.append(createTitle(), loadButton, selectAllButton, list, activateButton, output);
+    const host = mountPanel(panel);
     const showOnlyOnRouterPage = () => {
-      panel.style.display = isRouterPage(location.pathname) ? 'flex' : 'none';
+      host.style.display = isRouterPage(location.pathname) ? 'block' : 'none';
     };
     showOnlyOnRouterPage();
     window.setInterval(showOnlyOnRouterPage, NAVIGATION_CHECK_MS);

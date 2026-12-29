@@ -48,7 +48,7 @@ extension/    extensão do Chrome (Manifest V3), JavaScript sem build
 dev/          rotas /api no vite dev e dados de demonstração
 tests/        testes de ponta a ponta do servidor
 scripts/      demo.mjs
-docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto
+docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual
 ```
 
 ## Módulos
@@ -223,4 +223,5 @@ Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
 | Mudar a ativação | `server/tracing.ts`, `server/blip.ts`, `server/tracing.spec.ts` |
 | Novo campo de bot | `server/schema.ts`, `server/bots.ts`, `shared/types.ts`, `src/BotManager.tsx` |
 | Mudar a extensão | `extension/lib.js` ou `app.js` com teste em `lib.spec.ts`; recarregar em `chrome://extensions` |
+| Mudar o visual | `src/styles.css`, `src/assets/`, `public/favicon.svg`, estilos em `extension/panel.js` e `confirm.html` (spec 006) |
 | Mudar o domínio do app | `extension/background.js`, `host_permissions` em `manifest.json`, `PUBLIC_BASE_URL` |

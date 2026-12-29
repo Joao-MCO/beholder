@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, SESSION_EXPIRED_EVENT } from './api';
+import logo from './assets/sharkdev-logo.svg';
 import { Workspace } from './Workspace';
 
 export function App() {
@@ -39,14 +40,17 @@ export function App() {
     if (isLogged === undefined) return <p className="center">Carregando…</p>;
     if (isLogged) return <Workspace onLogout={logout} />;
     return (
-        <form className="login" onSubmit={login}>
-            <h1>Beholder</h1>
-            <label>
-                Senha
-                <input type="password" name="password" autoComplete="current-password" required autoFocus />
-            </label>
-            <button type="submit">Entrar</button>
-            {error && <p role="alert">{error}</p>}
-        </form>
+        <div className="login-screen">
+            <form className="login" onSubmit={login}>
+                <img src={logo} alt="Shark Dev" />
+                <h1>Beholder</h1>
+                <label>
+                    Senha
+                    <input type="password" name="password" autoComplete="current-password" required autoFocus />
+                </label>
+                <button type="submit">Entrar</button>
+                {error && <p role="alert">{error}</p>}
+            </form>
+        </div>
     );
 }

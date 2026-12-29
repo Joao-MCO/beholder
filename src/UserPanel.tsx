@@ -95,6 +95,7 @@ export function UserPanel({ trace, botName, onClose }: Props) {
                                         <span role="group" aria-label="Confirmar exclusão">
                                             Apagar {variable.name} {warning}
                                             <button
+                                                className="danger"
                                                 disabled={isBusy}
                                                 onClick={() => send('deleteVariable', { name: variable.name })}
                                             >
@@ -105,7 +106,7 @@ export function UserPanel({ trace, botName, onClose }: Props) {
                                     ) : (
                                         <span>
                                             <button onClick={() => setEditing(variable)}>Editar</button>
-                                            <button onClick={() => setConfirming(variable.name)}>Apagar</button>
+                                            <button className="danger" onClick={() => setConfirming(variable.name)}>Apagar</button>
                                         </span>
                                     )}
                                 </li>
@@ -135,7 +136,7 @@ export function UserPanel({ trace, botName, onClose }: Props) {
                         {confirming === RESET ? (
                             <span role="group" aria-label="Confirmar zerar contexto">
                                 Apagar todas as variáveis {warning}
-                                <button disabled={isBusy} onClick={() => send('resetContext')}>
+                                <button className="danger" disabled={isBusy} onClick={() => send('resetContext')}>
                                     Zerar
                                 </button>
                                 <button onClick={() => setConfirming('')}>Cancelar</button>

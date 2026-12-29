@@ -74,12 +74,12 @@ export function RouterTracing({ routerId, subBots }: Props) {
         {isConfirming ? (
           <span role="group" aria-label="Confirmar ativação">
             Isso altera a configuração de {chosen.length} bot(s) e tira os traces da extensão oficial.
-            <button onClick={() => apply(true)}>Confirmar</button>
+            <button className="primary" onClick={() => apply(true)}>Confirmar</button>
             <button onClick={() => setIsConfirming(false)}>Cancelar</button>
           </span>
         ) : (
           <>
-            <button disabled={isBusy || !chosen.length} onClick={() => setIsConfirming(true)}>
+            <button className="primary" disabled={isBusy || !chosen.length} onClick={() => setIsConfirming(true)}>
               Ativar marcados
             </button>
             <button disabled={isBusy || !chosen.length} onClick={() => apply(false)}>

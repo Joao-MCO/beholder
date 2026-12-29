@@ -115,7 +115,7 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                         {isUnverifiable
                             ? 'O Blip não confirmou o estado. Se o bot ainda existir, pode continuar enviando para cá, e o destino original salvo será perdido.'
                             : 'Apaga o cadastro e os traces.'}
-                        <button disabled={isBusy} onClick={() => remove(bot.botId)}>
+                        <button className="danger" disabled={isBusy} onClick={() => remove(bot.botId)}>
                             {isUnverifiable ? 'Excluir mesmo assim' : 'Excluir'}
                         </button>
                         <button onClick={stopRemoving}>Cancelar</button>

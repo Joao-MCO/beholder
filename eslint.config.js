@@ -23,6 +23,8 @@ export default defineConfig(
                 document: 'readonly',
                 fetch: 'readonly',
                 importScripts: 'readonly',
+                CSSStyleSheet: 'readonly',
+                FontFace: 'readonly',
                 URL: 'readonly',
                 URLSearchParams: 'readonly',
                 Option: 'readonly',

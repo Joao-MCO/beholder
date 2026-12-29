@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Bot } from '../shared/types';
 import { api } from './api';
+import logo from './assets/sharkdev-logo.svg';
 import { topLevelBots } from './botList';
 import { BotManager } from './BotManager';
 import { Monitor } from './Monitor';
@@ -37,8 +38,11 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
 
     return (
         <main>
-            <header>
-                <h1>Beholder</h1>
+            <header className="topbar">
+                <div className="brand">
+                    <img src={logo} alt="Shark Dev" />
+                    <h1>Beholder</h1>
+                </div>
                 {selected && (
                     <label className="bot-select">
                         Bot
