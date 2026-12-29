@@ -97,9 +97,12 @@ export async function enableTracing(db: Db, store: ConfigStore, botId: string, t
       await saveBackup(db, botId, 'application', JSON.stringify(pick(settings)));
       await saveBackup(db, botId, 'application-document', encryptSecret(running.application, botId));
     }
-    await replaceRunning(store, running, withTraceSettings(running.application, { ...settings, ...ours }));
   }
   for (const { version, config } of configs) await store.write(version, { ...config, ...ours });
+  if (running) {
+    const settings = { ...traceSettings(running.application), ...ours };
+    await replaceRunning(store, running, withTraceSettings(running.application, settings));
+  }
 }
 
 export async function disableTracing(db: Db, store: ConfigStore, botId: string, target: string) {

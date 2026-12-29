@@ -1,6 +1,6 @@
 # 002 — Tracing de roteadores
 
-**Status:** approved
+**Status:** done
 
 ## Objetivo
 
@@ -10,7 +10,7 @@ Na página de um roteador no portal da Blip, escolher sub-bots em uma lista que 
 
 - O fluxo roda nos sub-bots: no teste, a resposta a um "Oi" no roteador veio do `formprd`. Ativar só o roteador não produz traces.
 - A extensão oficial mostra por mensagem `owner`, `user` (identidade de túnel), `input`, `states`, ações de entrada e saída também no nível do trace, `warning` e `error`. O trace real recebido pelo nosso app tem o mesmo formato, e traz também `afterStateChangedActions` e `localCustomActions` nos blocos (vazios nesse teste).
-- A ativação só vale depois que o fluxo do sub-bot é publicado no Builder (confirmado no teste com `identificacaoprd1`).
+- Gravar só a configuração do Builder exige publicar o fluxo; a ativação atual grava também a do bot em execução (ver **Ativação sem publicar**).
 - O portal recusa registro de plugin pelas configurações avançadas. O acesso é por uma extensão do Chrome que usa a conexão do próprio portal.
 - `get lime://<roteador>@msging.net/configuration/caller` devolve os sub-bots (`identity`, `shortName`, `longName`, `tenantId`), sem chaves.
 - `get /applications/<bot>@msging.net` para `postmaster@portal.blip.ai` devolve `accessKey`. A chave de comandos é `Key base64(shortName:atob(accessKey))`.
@@ -40,7 +40,7 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - O processo de fundo da extensão recusa mensagens fora do formato esperado ou de origem que não seja o portal.
 - O tenant de cada sub-bot vem do próprio sub-bot, não do endereço da página.
 - Ativação e desativação vão em lotes de 5.
-- Se houver sub-bot com `PRD` no nome entre os marcados, a extensão pede uma confirmação com a quantidade.
+- A extensão sempre pede confirmação e avisa quantos marcados parecem ser de produção (spec 003).
 - Cada sub-bot pertence a um roteador por vez, e não há roteador dentro de roteador.
 - A visão do roteador mostra todos os traces dos sub-bots vinculados, inclusive conversas que chegaram a eles por outro roteador.
 - A origem do trace vem da URL de ingestão; o roteador vem do vínculo no cadastro.
@@ -48,6 +48,8 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - O painel da extensão aparece só na página de serviços do roteador.
 - Um redirecionamento entre sub-bots aparece como "Redirecionamento: origem → destino"; o conteúdo original fica no JSON.
 - O app lista só roteadores e bots avulsos. Os sub-bots aparecem dentro do roteador, em uma lista recolhida.
+- Em **Gerenciar bots**, os sub-bots podem ser editados e excluídos, agrupados por roteador e recolhidos.
+- A ativação salva os originais, grava o Builder e só então altera o bot em execução. Se o Builder falhar, o bot em execução não é tocado. Se a última etapa falhar, o estado aparece como "parcial"; repetir ou desativar resolve.
 - A visão do roteador ordena os traces de todos os sub-bots juntos e mostra o nome de cada um.
 - Ativar e desativar em lote mostram o resultado de cada sub-bot; uma falha não esconde as outras.
 - Excluir um roteador com sub-bots ativos é recusado.
@@ -71,6 +73,8 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - [x] O painel da extensão só aparece na página do roteador. (`extension/lib.spec.ts`)
 - [x] O título de um redirecionamento mostra origem e destino. (`shared/trace.spec.ts`)
 - [x] Os sub-bots não aparecem na lista de bots do app. (`src/botList.spec.ts`)
+- [x] Sub-bots aparecem agrupados por roteador na tela de gerenciamento, com edição e exclusão. (`src/botList.spec.ts`)
+- [x] Falha ao gravar no Builder não altera o bot em execução. (`server/tracing.spec.ts`)
 - [x] Uma mensagem de teste gera um trace real visível no app. (teste manual em homologação)
 
 ## Tarefas
@@ -88,8 +92,8 @@ Já feitas: vínculo de sub-bots a um roteador, ativação e desativação em lo
 
 ### O que se sabe
 
-- O bot em execução lê `settings.flow.configuration` do documento `Application`, obtido com a chave do próprio bot: `get lime://<bot>@msging.net/configuration/caller` para `postmaster@configurations.msging.net`, item `Application`.
-- A nossa ativação grava só os buckets `builder_working_configuration` e `builder_published_configuration`, que o bot em execução não lê. Por isso os traces só chegaram depois de publicar.
+- O bot em execução lê `settings.flow.configuration` do documento `Application`, obtido com a chave do próprio bot: `get lime://<bot>@msging.net/configuration/caller` para `postmaster@msging.net`, item `Application`.
+- A primeira versão da ativação gravava só os buckets `builder_working_configuration` e `builder_published_configuration`, que o bot em execução não lê. Por isso os traces só chegaram depois de publicar.
 - O Beholder oficial, ao ativar, não pede publicação. No bot em que foi acionado, o rascunho e o `Application` passaram a apontar para ele, e o bucket publicado não mudou.
 - Gravação verificada em `devfia`: `set lime://<owner>/configuration?caller=<bot>@msging.net` para `postmaster@msging.net`, tipo `application/json`, com `Template` e `Application`. Retirar só as variáveis `Trace*` foi aplicado sem mudar os outros itens, e o original voltou idêntico.
 

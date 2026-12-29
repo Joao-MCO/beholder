@@ -134,3 +134,33 @@ describe('running configuration commands', () => {
         });
     });
 });
+
+describe('partial failure', () => {
+    it('leaves the running bot untouched when the builder refuses the write', async () => {
+        const original = running.application;
+        const failing: ConfigStore = {
+            ...store,
+            write: async () => {
+                throw new Error('refused');
+            },
+        };
+        await expect(enableTracing(db, failing, 'bot', TARGET)).rejects.toThrow('refused');
+        expect(running.application).toBe(original);
+        expect(writes).toEqual([]);
+    });
+
+    it('lets the builder be restored when the running bot refuses the write', async () => {
+        const original = running.application;
+        buckets = { working: { TraceTarget: OFFICIAL }, published: {} };
+        const failing: ConfigStore = {
+            ...store,
+            writeRunning: async () => {
+                throw new Error('refused');
+            },
+        };
+        await expect(enableTracing(db, failing, 'bot', TARGET)).rejects.toThrow('refused');
+        await disableTracing(db, store, 'bot', TARGET);
+        expect(buckets).toEqual({ working: { TraceTarget: OFFICIAL }, published: {} });
+        expect(running.application).toBe(original);
+    });
+});
