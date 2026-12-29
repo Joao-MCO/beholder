@@ -1,4 +1,3 @@
-// Sobe a aplicação com dados sintéticos e banco em memória.
 import { createServer } from 'vite';
 
 process.env.BEHOLDER_DEMO = '1';

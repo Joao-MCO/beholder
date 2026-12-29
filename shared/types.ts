@@ -1,84 +1,84 @@
 export interface BlockSummary {
-  name: string;
-  elapsedMs: number | null;
-  error: boolean;
-  warning: boolean;
-  trackings?: Tracking[];
+    name: string;
+    elapsedMs: number | null;
+    error: boolean;
+    warning: boolean;
+    trackings?: Tracking[];
 }
 
 export interface TraceSummary {
-  id: string;
-  botId: string;
-  receivedAt: string;
-  user: string;
-  channel: string;
-  input: string;
-  elapsedMs: number | null;
-  error: boolean;
-  warning: boolean;
-  actionCount: number;
-  blocks: BlockSummary[];
-  trackings?: Tracking[];
+    id: string;
+    botId: string;
+    receivedAt: string;
+    user: string;
+    channel: string;
+    input: string;
+    elapsedMs: number | null;
+    error: boolean;
+    warning: boolean;
+    actionCount: number;
+    blocks: BlockSummary[];
+    trackings?: Tracking[];
 }
 
 export interface TracePage {
-  items: TraceSummary[];
-  hasMore: boolean;
+    items: TraceSummary[];
+    hasMore: boolean;
 }
 
 export interface Bot {
-  botId: string;
-  name: string;
-  tenant: string;
-  routerId: string | null;
+    botId: string;
+    name: string;
+    tenant: string;
+    routerId: string | null;
 }
 
 export interface BotSuggestion {
-  botId: string;
-  name: string;
+    botId: string;
+    name: string;
 }
 
 export interface BulkTracingResult {
-  botId: string;
-  working: boolean;
-  published: boolean;
-  error?: string;
+    botId: string;
+    working: boolean;
+    published: boolean;
+    error?: string;
 }
 
 export interface TracingStatus {
-  botId: string;
-  working: boolean;
-  published: boolean;
+    botId: string;
+    working: boolean;
+    published: boolean;
 }
 
 export interface Usage {
-  usedMb: number;
-  limitMb: number;
+    usedMb: number;
+    limitMb: number;
 }
 
 export interface Tracking {
-  category: string;
-  action: string;
-  extras: Record<string, string>;
+    category: string;
+    action: string;
+    extras: Record<string, string>;
 }
 
 export interface ContextVariable {
-  name: string;
-  value: string;
-  type: string;
+    name: string;
+    value: string;
+    type: string;
 }
 
 export interface UserContact {
-  identity: string;
-  name?: string;
-  email?: string;
-  phoneNumber?: string;
-  extras: Record<string, string>;
+    identity: string;
+    name?: string;
+    email?: string;
+    phoneNumber?: string;
+    extras: Record<string, string>;
 }
 
 export interface ContactView {
-  identity: string;
-  owner: string;
-  variables: ContextVariable[];
-  contact: UserContact | null;
+    identity: string;
+    owner: string;
+    variables: ContextVariable[];
+    contact: UserContact | null;
 }

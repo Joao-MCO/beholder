@@ -1,4 +1,3 @@
-// Dados sintéticos: seguem o formato INFERIDO, ainda não validado contra um bot real.
 export const DEMO_ENV = {
   APP_PASSWORD: 'demo-local',
   SESSION_SECRET: 'demo-session-secret',

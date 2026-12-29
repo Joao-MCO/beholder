@@ -99,7 +99,6 @@ describe('retenção e paginação', () => {
     expect(new Set(seen.map((t) => t.id)).size).toBe(140);
     expect(seen).toHaveLength(140);
 
-    // Confirmado com atraso: horário anterior ao mais novo já visto.
     const late = new Date(Date.parse(seen[0].receivedAt) - 3_000).toISOString();
     await db.query(`INSERT INTO traces VALUES (gen_random_uuid(), $1, $2, 'u', '', false, '{"blocks":[]}', '{}')`, [late, BOT]);
     expect(mergeTraces(seen, await fetchSince(seen, fetchPage))).toHaveLength(141);

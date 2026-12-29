@@ -1,4 +1,3 @@
-// Servidor das rotas /api no `vite dev`. Não vai para a Vercel.
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
@@ -113,7 +112,6 @@ export function devApi(): Plugin {
     name: 'dev-api',
     apply: 'serve',
     configureServer(server) {
-      // A demo nunca usa o .env: assim não alcança o bot nem o banco reais.
       if (demo) Object.assign(process.env, DEMO_ENV);
       else {
         for (const [key, value] of Object.entries(loadEnv(server.config.mode, process.cwd(), ''))) {
