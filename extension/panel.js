@@ -1,8 +1,9 @@
 (() => {
-  const { routerFromPath, findChildren, listSources, subBotOf, needsConfirmation, uniqueChildren, activateAll, createSession } =
+  const { routerFromPath, isRouterPage, findChildren, listSources, subBotOf, needsConfirmation, uniqueChildren, activateAll, createSession } =
     globalThis.beholderProbe;
   const portal = createSession(WebSocket);
   const CALL_TIMEOUT_MS = 60000;
+  const NAVIGATION_CHECK_MS = 500;
 
   function callBackground(message) {
     const id = crypto.randomUUID();
@@ -122,5 +123,10 @@
     list.addEventListener('change', refreshActivateButton);
     panel.append(loadButton, selectAllButton, list, activateButton, output);
     document.body.append(panel);
+    const showOnlyOnRouterPage = () => {
+      panel.style.display = isRouterPage(location.pathname) ? 'flex' : 'none';
+    };
+    showOnlyOnRouterPage();
+    window.setInterval(showOnlyOnRouterPage, NAVIGATION_CHECK_MS);
   });
 })();

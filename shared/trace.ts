@@ -37,3 +37,11 @@ export function actionsOf(state: unknown) {
 
 export const blockName = (state: unknown): string =>
   text(field(field(state, 'extensionData'), 'name')) || text(field(state, 'id')) || '(sem nome)';
+
+export function inputLabel(input: string): string {
+  if (!input.startsWith('{')) return input;
+  const [origin, destination] = ['origin', 'destination'].map(
+    (name) => new RegExp(`"${name}":"([^"]*)"`).exec(input)?.[1],
+  );
+  return origin && destination ? `Redirecionamento: ${origin} → ${destination}` : input;
+}

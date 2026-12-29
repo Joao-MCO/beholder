@@ -19,6 +19,10 @@
     return /\/application\/detail\/([^/]+)/.exec(pathname)?.[1] ?? '';
   }
 
+  function isRouterPage(pathname) {
+    return /^\/application\/detail\/[^/]+\/template\/master\/?$/.test(pathname);
+  }
+
   function findChildren(value, depth = 0) {
     if (depth > 6) return [];
     if (typeof value === 'string') return /^\s*[{[]/.test(value) ? findChildren(parseJson(value), depth + 1) : [];
@@ -138,5 +142,5 @@
     return { request };
   }
 
-  globalThis.beholderProbe = { authorizationKey, routerFromPath, findChildren, listSources, shortNameOf, applicationRequest, subBotOf, needsConfirmation, uniqueChildren, activateAll, createSession };
+  globalThis.beholderProbe = { authorizationKey, routerFromPath, isRouterPage, findChildren, listSources, shortNameOf, applicationRequest, subBotOf, needsConfirmation, uniqueChildren, activateAll, createSession };
 })();

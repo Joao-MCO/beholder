@@ -45,6 +45,8 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - A visão do roteador mostra todos os traces dos sub-bots vinculados, inclusive conversas que chegaram a eles por outro roteador.
 - A origem do trace vem da URL de ingestão; o roteador vem do vínculo no cadastro.
 - A ativação age nos sub-bots escolhidos, nunca no roteador.
+- O painel da extensão aparece só na página de serviços do roteador.
+- Um redirecionamento entre sub-bots aparece como "Redirecionamento: origem → destino"; o conteúdo original fica no JSON.
 - O app lista só roteadores e bots avulsos. Os sub-bots aparecem dentro do roteador, em uma lista recolhida.
 - A visão do roteador ordena os traces de todos os sub-bots juntos e mostra o nome de cada um.
 - Ativar e desativar em lote mostram o resultado de cada sub-bot; uma falha não esconde as outras.
@@ -66,6 +68,8 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - [x] Sem sessão no app, a extensão pede o login e não busca chaves. (`extension/lib.spec.ts`)
 - [x] Mensagem fora do formato é recusada pelo processo de fundo. (`extension/lib.spec.ts`)
 - [x] Ações de `afterStateChangedActions` e `localCustomActions` aparecem no bloco e sinalizam erro e aviso. (`shared/trace.spec.ts`)
+- [x] O painel da extensão só aparece na página do roteador. (`extension/lib.spec.ts`)
+- [x] O título de um redirecionamento mostra origem e destino. (`shared/trace.spec.ts`)
 - [x] Os sub-bots não aparecem na lista de bots do app. (`src/botList.spec.ts`)
 - [x] Uma mensagem de teste gera um trace real visível no app. (teste manual em homologação)
 
@@ -102,7 +106,7 @@ Já feitas: vínculo de sub-bots a um roteador, ativação e desativação em lo
 - [x] Desativar devolve o destino anterior no `Application`. (`server/tracing.spec.ts`)
 - [x] Diferença inesperada depois da gravação restaura o original. (`server/tracing.spec.ts`)
 - [x] O estado mostrado segue o `Application`. (`server/tracing.spec.ts`)
-- [ ] Em um bot DEV, um trace chega sem publicar o fluxo, e o bot continua respondendo. (teste manual)
+- [x] Um trace chega sem publicar o fluxo, e o bot continua respondendo. (teste manual em 29/12/2026, com `identificacaoprd1`, `formprd` e `principalsharkdevprd`)
 
 ### Tarefas
 

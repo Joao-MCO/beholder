@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { inputLabel } from '../shared/trace';
 import type { TraceSummary } from '../shared/types';
 
 export const ms = (value: number | null) => (value === null ? '—' : `${Math.round(value)} ms`);
@@ -15,7 +16,7 @@ export const TraceCard = memo(
       <article className={trace.error ? 'trace error' : 'trace'}>
         <header>
           {botName && <span className="badge-bot">{botName}</span>}
-          <strong>{trace.input || '(sem texto)'}</strong>
+          <strong>{inputLabel(trace.input) || '(sem texto)'}</strong>
           <span>{trace.user || '(usuário desconhecido)'}</span>
           <time dateTime={trace.receivedAt}>{new Date(trace.receivedAt).toLocaleString('pt-BR')}</time>
           <span>{ms(trace.elapsedMs)}</span>

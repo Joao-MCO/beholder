@@ -236,3 +236,15 @@ describe('calls to the Beholder app', () => {
         expect(appModule.isPortalSender(undefined)).toBe(false);
     });
 });
+
+describe('panel visibility', () => {
+    const isRouterPage = (globalThis as unknown as { beholderProbe: { isRouterPage(pathname: string): boolean } })
+        .beholderProbe.isRouterPage;
+
+    it('shows the panel only on the router services page', () => {
+        expect(isRouterPage('/application/detail/router/template/master/')).toBe(true);
+        expect(isRouterPage('/application/detail/router/template/master')).toBe(true);
+        expect(isRouterPage('/application/detail/bot/templates/builder/')).toBe(false);
+        expect(isRouterPage('/')).toBe(false);
+    });
+});
