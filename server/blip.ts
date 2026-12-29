@@ -6,9 +6,18 @@ import { HttpError } from './env.js';
 
 export type Version = 'working' | 'published';
 
+export interface RunningConfiguration {
+    owner: string;
+    caller: string;
+    template?: string;
+    application: string;
+}
+
 export interface ConfigStore {
     read(version: Version): Promise<Json>;
     write(version: Version, config: Json): Promise<void>;
+    readRunning(): Promise<RunningConfiguration | null>;
+    writeRunning(running: RunningConfiguration): Promise<void>;
 }
 
 export interface BotCredentials {
@@ -61,6 +70,22 @@ function routerServices(resource: unknown, routerId: string): BotSuggestion[] {
     }
 }
 
+const CONFIGURATIONS = 'postmaster@msging.net';
+
+function runningConfiguration(resource: unknown): RunningConfiguration | null {
+    const items = list(field(resource, 'items'));
+    const named = (name: string) => items.find((item) => field(item, 'name') === name);
+    const application = named('Application');
+    if (!application) return null;
+    const template = named('Template');
+    return {
+        owner: text(field(application, 'owner')),
+        caller: text(field(application, 'caller')),
+        template: template ? text(field(template, 'value')) : undefined,
+        application: text(field(application, 'value')),
+    };
+}
+
 async function runCommand({ tenant, authorizationKey }: BotCredentials, command: Json): Promise<unknown> {
     const response = await fetch(commandsUrl(tenant), {
         method: 'POST',
@@ -93,6 +118,22 @@ export const blipConfig: BotConnector = (credentials) => ({
             uri: configurationUri(version),
             type: 'application/json',
             resource: config,
+        });
+    },
+    async readRunning() {
+        const uri = `lime://${credentials.botId}@msging.net/configuration/caller`;
+        const resource = await runCommand(credentials, { method: 'get', to: CONFIGURATIONS, uri }).catch(
+            emptyWhenNeverSaved,
+        );
+        return runningConfiguration(resource);
+    },
+    async writeRunning({ owner, caller, template, application }) {
+        await runCommand(credentials, {
+            method: 'set',
+            to: CONFIGURATIONS,
+            uri: `lime://${owner}/configuration?caller=${encodeURIComponent(caller)}`,
+            type: 'application/json',
+            resource: { Template: template, Application: application },
         });
     },
     async services(routerId) {

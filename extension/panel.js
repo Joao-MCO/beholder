@@ -42,8 +42,7 @@
   function summarize({ activated, noAccess, failed }) {
     const lines = [`Ativados: ${activated.length}`, `Sem acesso: ${noAccess.length}`, `Falharam: ${failed.length}`];
     const failures = failed.map(({ name, message }) => `${name}: ${message}`);
-    const reminder = activated.length ? ['Publique o fluxo de cada sub-bot ativado no Builder para os traces aparecerem.'] : [];
-    return [...lines, ...failures, ...reminder].join('\n');
+    return [...lines, ...failures].join('\n');
   }
 
   function createElement(tag, properties, style = '') {

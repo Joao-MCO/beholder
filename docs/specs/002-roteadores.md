@@ -80,6 +80,35 @@ Em ordem. Cada uma começa pelo teste vermelho em `extension/lib.spec.ts`.
 
 Já feitas: vínculo de sub-bots a um roteador, ativação e desativação em lote, visão reunida com filtro por bot, exibição de `warning` e ações do trace, remoção do diagnóstico do plugin.
 
+## Ativação sem publicar
+
+### O que se sabe
+
+- O bot em execução lê `settings.flow.configuration` do documento `Application`, obtido com a chave do próprio bot: `get lime://<bot>@msging.net/configuration/caller` para `postmaster@configurations.msging.net`, item `Application`.
+- A nossa ativação grava só os buckets `builder_working_configuration` e `builder_published_configuration`, que o bot em execução não lê. Por isso os traces só chegaram depois de publicar.
+- O Beholder oficial, ao ativar, não pede publicação. No bot em que foi acionado, o rascunho e o `Application` passaram a apontar para ele, e o bucket publicado não mudou.
+- Gravação verificada em `devfia`: `set lime://<owner>/configuration?caller=<bot>@msging.net` para `postmaster@msging.net`, tipo `application/json`, com `Template` e `Application`. Retirar só as variáveis `Trace*` foi aplicado sem mudar os outros itens, e o original voltou idêntico.
+
+### Regras
+
+- Ativar e desativar também atualizam as quatro variáveis `Trace*` do `Application`, sem alterar nenhum outro campo dele e sem publicar o fluxo.
+- O `Application` original é salvo, cifrado, antes da primeira gravação. Se a leitura ou o salvamento falhar, nada é gravado. Desativar devolve só as variáveis `Trace*`, para não desfazer publicações posteriores.
+- Depois de gravar, o app lê o documento de novo. Se algo além das variáveis `Trace*` tiver mudado, restaura o original e informa a falha.
+- O estado "Tracing ativo" passa a refletir o `Application`, que é o que o bot usa.
+
+### Critérios de aceite
+
+- [x] Ativar muda só as variáveis `Trace*` do `Application`. (`server/tracing.spec.ts`)
+- [x] Desativar devolve o destino anterior no `Application`. (`server/tracing.spec.ts`)
+- [x] Diferença inesperada depois da gravação restaura o original. (`server/tracing.spec.ts`)
+- [x] O estado mostrado segue o `Application`. (`server/tracing.spec.ts`)
+- [ ] Em um bot DEV, um trace chega sem publicar o fluxo, e o bot continua respondendo. (teste manual)
+
+### Tarefas
+
+- [x] Verificar o comando de gravação em um único bot DEV, com o original salvo antes.
+- [x] Implementar pelos critérios acima, na ordem.
+
 ## Fora do escopo
 
 Modo Tracking, filtrar por usuário com um clique, abrir contato, zerar contexto e publicar a extensão na Chrome Web Store ficam para specs próprias.

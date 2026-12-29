@@ -47,7 +47,7 @@ export function RouterTracing({ routerId, subBots }: Props) {
       setMessage(
         failures
           ? `${failures} de ${found.length} falharam.`
-          : 'Feito. Republique o fluxo de cada sub-bot no Builder para valer.',
+          : 'Feito. Já vale para as próximas mensagens.',
       );
     } catch (failure) {
       fail(failure);

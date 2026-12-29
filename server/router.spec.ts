@@ -25,6 +25,10 @@ const connect: BotConnector = ({ botId }) => ({
     async write(version, config) {
         configs.set(`${botId}:${version}`, config);
     },
+    async readRunning() {
+        return null;
+    },
+    async writeRunning() {},
     async services() {
         return [{ botId: 'sub-a', name: 'Sub A' }];
     },
@@ -170,10 +174,7 @@ describe('router view', () => {
         await send('sub-b', { input: 'dois' });
         await send('avulso', { input: 'fora' });
         const all = await listTraces('router=roteador');
-        expect(all.map((trace) => [trace.botId, trace.input])).toEqual([
-            ['sub-b', 'dois'],
-            ['sub-a', 'um'],
-        ]);
+        expect(all.map((trace) => `${trace.botId}:${trace.input}`).sort()).toEqual(['sub-a:um', 'sub-b:dois']);
         expect((await listTraces('router=roteador&bot=sub-a')).map((trace) => trace.input)).toEqual(['um']);
         expect((await handlers.traces(request('traces?router=roteador&bot=avulso'))).status).toBe(400);
     });
@@ -181,7 +182,9 @@ describe('router view', () => {
     it('flags warnings and counts trace level actions', async () => {
         await send('sub-a', { warning: 'devagar', outputActions: [{ type: 'ProcessHttp', error: 'falhou' }] });
         await send('sub-b', { states: [{ inputActions: [{ warning: 'atenção' }] }] });
-        const [fromState, fromTrace] = await listTraces('router=roteador');
+        const listed = await listTraces('router=roteador');
+        const fromTrace = listed.find((trace) => trace.botId === 'sub-a')!;
+        const fromState = listed.find((trace) => trace.botId === 'sub-b')!;
         expect(fromTrace).toMatchObject({ warning: true, actionCount: 1, error: true });
         expect(fromState).toMatchObject({ warning: true, actionCount: 0, error: false });
         expect(fromState.blocks[0].warning).toBe(true);

@@ -121,6 +121,8 @@ describe('ativação', () => {
   let writes: number;
   let failRead: string;
   const store: ConfigStore = {
+    readRunning: async () => null,
+    writeRunning: async () => {},
     read: async (v) => {
       if (v === failRead) throw new Error('falha');
       return structuredClone(configs[v]);

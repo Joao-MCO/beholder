@@ -16,6 +16,8 @@ function demoConnector(): BotConnector {
     write: async (version, config) => {
       configs.set(`${botId}:${version}`, config);
     },
+    readRunning: async () => null,
+    writeRunning: async () => {},
     services: async () => [{ botId: 'bot-suporte', name: 'Bot de suporte (demo)' }],
   });
 }

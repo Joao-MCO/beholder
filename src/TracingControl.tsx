@@ -26,7 +26,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
     setMessage('');
     try {
       setStatus(await api<TracingStatus>(path, { method: 'POST', body: { enabled } }));
-      setMessage('Feito. Republique o fluxo no Builder para valer.');
+      setMessage('Feito. Já vale para as próximas mensagens.');
     } catch (failure) {
       fail(failure);
     } finally {

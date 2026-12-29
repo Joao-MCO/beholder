@@ -34,7 +34,8 @@ O fluxo roda nos sub-bots, então é neles que o tracing precisa ser ativado.
 2. Instale a extensão: em `chrome://extensions`, ligue o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extension/`. A URL do app fica em `extension/background.js` e em `host_permissions` no `extension/manifest.json`.
 3. Entre no app no mesmo Chrome e abra a página do roteador no portal da Blip.
 4. Na extensão, clique em **Listar sub-bots**, marque os que quiser (ou **Marcar todos**) e clique em **Ativar marcados**. Ela obtém a chave de cada um no portal, cadastra no app e ativa.
-5. Publique o fluxo de cada sub-bot ativado no Builder. Recarregue antes a guia do Builder que já estiver aberta.
+
+Não é preciso publicar o fluxo: a ativação atualiza as variáveis `Trace*` também na configuração em execução do bot, sem mexer no restante. Recarregue a guia do Builder que já estiver aberta, para ela não regravar os valores antigos.
 
 A extensão depende de comportamento interno do portal, que pode mudar. Como alternativa, cadastre cada sub-bot em **Gerenciar bots**, com a chave dele, escolhendo o roteador.
 

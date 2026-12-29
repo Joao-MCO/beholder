@@ -26,6 +26,10 @@ const connect: BotConnector = ({ authorizationKey }) => ({
     async write(version, config) {
         configs.set(`${authorizationKey}:${version}`, config);
     },
+    async readRunning() {
+        return null;
+    },
+    async writeRunning() {},
     async services() {
         return [];
     },

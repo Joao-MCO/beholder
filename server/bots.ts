@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret } from './crypto.js';
 import type { Db } from './db.js';
 import { HttpError, INGEST_PATH } from './env.js';
 import { ensureSchema } from './schema.js';
+import { readRunningSettings } from './tracing.js';
 
 const BOT_ID = /^(?!\.+$)[a-z0-9_.-]{1,100}$/;
 const TENANT = /^([a-z0-9-]{1,63})?$/;
@@ -118,7 +119,7 @@ export async function updateBot(db: Db, botId: string, input: Json, connect: Bot
 }
 
 async function isSendingTraces(store: ConfigStore): Promise<boolean> {
-    const configs = await Promise.all([store.read('working'), store.read('published')]);
+    const configs = await Promise.all([store.read('working'), store.read('published'), readRunningSettings(store)]);
     return configs.some((config) => String(config.TraceTarget ?? '').includes(INGEST_PATH));
 }
 
