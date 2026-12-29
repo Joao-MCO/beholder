@@ -3,5 +3,8 @@
   "framework": "vite",
   "buildCommand": "npm run lint && npm test && npm run build",
   "regions": ["gru1"],
-  "crons": [{ "path": "/api/cleanup", "schedule": "0 4 * * *" }]
+  "crons": [{ "path": "/api/cleanup", "schedule": "0 4 * * *" }],
+  "schedules": {
+    "expire": { "schedule": "*/30 * * * *", "path": "/api/expire", "requestMethod": "GET" }
+  }
 }

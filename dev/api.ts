@@ -6,7 +6,7 @@ import type { Db } from '../server/db.js';
 import type { Json } from '../shared/trace.js';
 import { DEMO_BOT_KEY, DEMO_ENV, demoBots } from './demo-data.js';
 
-const ROUTES = ['session', 'bots', 'traces', 'trace', 'tracing', 'usage', 'cleanup', 'contact'];
+const ROUTES = ['session', 'bots', 'traces', 'trace', 'tracing', 'usage', 'cleanup', 'contact', 'expire', 'block-errors'];
 
 function demoConnector(): BotConnector {
   const configs = new Map<string, Json>();
@@ -99,6 +99,10 @@ export function devApi(): Plugin {
       const handlers = await server.ssrLoadModule('/server/handlers.ts');
       const factory = file === 'bots' ? handlers.botsHandler : handlers.tracingHandler;
       return factory(connect)(request);
+    }
+    if (demo && file === 'expire') {
+      const handlers = await server.ssrLoadModule('/server/handlers.ts');
+      return handlers.expireHandler(connect)(request);
     }
     if (demo && file === 'contact') {
       const handlers = await server.ssrLoadModule('/server/handlers.ts');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botsToDisable, botsToEnable, failMissing, tracingState } from './activation';
+import { expiryLabel, botsToDisable, botsToEnable, failMissing, tracingState } from './activation';
 
 const results = {
   on: { botId: 'on', working: true, published: true },
@@ -35,5 +35,15 @@ describe('consulta com falha', () => {
 
     expect(tracingState(filled.on)).toBe('on');
     expect(filled.off).toEqual({ botId: 'off', working: false, published: false, error: 'sem rede' });
+  });
+});
+
+describe('tracing deadline', () => {
+  it('says when the tracing turns off, only while it is on', () => {
+    const expiresAt = '2026-12-29T12:00:00.000Z';
+    expect(expiryLabel({ working: true, published: true, expiresAt })).toMatch(/^desliga em 29\/12,? \d{2}:00$/);
+    expect(expiryLabel({ working: false, published: false, expiresAt })).toBe('');
+    expect(expiryLabel({ working: true, published: true, expiresAt: null })).toBe('');
+    expect(expiryLabel(undefined)).toBe('');
   });
 });

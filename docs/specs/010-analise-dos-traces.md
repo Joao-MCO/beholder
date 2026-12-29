@@ -1,6 +1,6 @@
 # 010 — Análise dos traces
 
-**Status:** draft
+**Status:** approved
 
 ## Objetivo
 
@@ -23,15 +23,15 @@ Achar traces por bloco ou texto, ver o caminho de um usuário e saber em quais b
 
 ## Critérios de aceite
 
-- [ ] Os filtros `block` e `text` tratam `%` e `_` como texto. (`tests/server.test.ts`)
-- [ ] A contagem de erros por bloco respeita bot, roteador e período. (`tests/server.test.ts`)
+- [x] Os filtros `block` e `text` tratam `%` e `_` como texto. (`tests/server.test.ts`)
+- [x] A contagem de erros por bloco respeita bot, roteador e período. (`tests/server.test.ts`)
 - [ ] A linha do tempo ordena e junta os sub-bots. (`src/timeline.spec.ts`)
 
 ## Tarefas (cada uma começa pelo teste vermelho)
 
-- [ ] Filtro por bloco.
-- [ ] Busca por texto.
-- [ ] Erros por bloco: rota e tela.
+- [x] Filtro por bloco.
+- [x] Busca por texto.
+- [x] Erros por bloco: rota e tela.
 - [ ] Linha do tempo.
 
 ## Riscos
@@ -43,4 +43,4 @@ Achar traces por bloco ou texto, ver o caminho de um usuário e saber em quais b
 ## Pendências
 
 1. Buscar no payload inteiro ou só na entrada do usuário? Até a resposta, payload inteiro.
-2. O mesmo usuário tem o mesmo valor de `user` em todos os sub-bots? Roteadores podem usar identidades de túnel diferentes. Até confirmar com traces reais, a linha do tempo não é implementada.
+2. O mesmo usuário tem o mesmo valor de `user` em todos os sub-bots? Roteadores podem usar identidades de túnel diferentes. Até confirmar com traces reais, a linha do tempo não é implementada. Em 29/12/2026 o roteador de teste tinha um único trace, de um sub-bot, o que não permite confirmar.

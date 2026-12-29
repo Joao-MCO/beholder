@@ -1,6 +1,6 @@
 # 009 — Desligamento automático do tracing
 
-**Status:** draft
+**Status:** done
 
 ## Objetivo
 
@@ -25,17 +25,17 @@ Evitar bot esquecido com tracing ligado, ocupando o banco e sem enviar ao Behold
 
 ## Critérios de aceite
 
-- [ ] O prazo é gravado, renovado e apagado. (`server/tracing.spec.ts`)
-- [ ] Só uma execução desliga cada bot vencido. (`server/tracing.spec.ts`)
-- [ ] Falha no Blip mantém o prazo e reativação no meio não perde o novo prazo. (`server/tracing.spec.ts`)
-- [ ] A rota recusa chamada sem `CRON_SECRET`. (`tests/server.test.ts`)
+- [x] O prazo é gravado, renovado e apagado. (`server/expiry.spec.ts`)
+- [x] Só uma execução desliga cada bot vencido. (`server/expiry.spec.ts`)
+- [x] Falha no Blip mantém o prazo e reativação no meio não perde o novo prazo. (`server/expiry.spec.ts`, `tests/server.test.ts`)
+- [x] A rota recusa chamada sem `CRON_SECRET`. (`tests/server.test.ts`)
 
 ## Tarefas (cada uma começa pelo teste vermelho)
 
-- [ ] Tabela de prazos e gravação na ativação.
-- [ ] Rota de desligamento com reserva.
-- [ ] Agendamento na `vercel.json`.
-- [ ] Escolha do prazo e horário na tela.
+- [x] Tabela de prazos e gravação na ativação.
+- [x] Rota de desligamento com reserva.
+- [x] Agendamento na `vercel.json`.
+- [x] Escolha do prazo e horário na tela.
 
 ## Riscos
 

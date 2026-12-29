@@ -14,10 +14,11 @@ export function mergeTraces(current: TraceSummary[], incoming: TraceSummary[]): 
 export async function fetchSince(
     current: TraceSummary[],
     fetchPage: (cursor: Record<string, string>) => Promise<TracePage>,
+    emptySince = 0,
 ): Promise<TraceSummary[]> {
     const newest = current[0]?.receivedAt;
     let cursor: Record<string, string> = {
-        afterAt: new Date(newest ? Date.parse(newest) - OVERLAP_MS : 0).toISOString(),
+        afterAt: new Date(newest ? Date.parse(newest) - OVERLAP_MS : emptySince).toISOString(),
     };
     const found: TraceSummary[] = [];
     for (;;) {

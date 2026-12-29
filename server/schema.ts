@@ -26,6 +26,8 @@ const TABLES = [
           authorization_key text NOT NULL
       )`,
     `ALTER TABLE bots ADD COLUMN IF NOT EXISTS router_id text`,
+    `ALTER TABLE bots ADD COLUMN IF NOT EXISTS environment text`,
+    `CREATE TABLE IF NOT EXISTS tracing_expiry (bot_id text PRIMARY KEY, expires_at timestamptz(3) NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS login_failures (ip text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
     `CREATE TABLE IF NOT EXISTS tracing_backup (
           bot_id text NOT NULL,

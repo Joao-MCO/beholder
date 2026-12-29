@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TracingStatus, Usage } from '../shared/types';
-import { STATE_LABELS, tracingState } from './activation';
+import { expiryLabel, STATE_LABELS, tracingState } from './activation';
 import { api } from './api';
+import { DurationSelect } from './DurationSelect';
 import { TracingSwitch } from './TracingSwitch';
 
 export function TracingControl({ botId, isRouter = false }: { botId: string; isRouter?: boolean }) {
@@ -9,6 +10,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
   const [usage, setUsage] = useState<Usage>();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [hours, setHours] = useState(8);
   const [message, setMessage] = useState('');
   const path = `tracing?${new URLSearchParams({ bot: botId })}`;
 
@@ -28,7 +30,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
     setIsConfirming(false);
     setMessage('');
     try {
-      setStatus(await api<TracingStatus>(path, { method: 'POST', body: { enabled } }));
+      setStatus(await api<TracingStatus>(path, { method: 'POST', body: { enabled, hours } }));
       setMessage('Feito. Já vale para as próximas mensagens.');
     } catch (failure) {
       fail(failure);
@@ -42,6 +44,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
       {status && (!isRouter || isActive || isPartial) && (
         <span className="tracing-state">
           {isRouter ? 'Tracing no próprio roteador' : 'Tracing'} {STATE_LABELS[state]}
+          {expiryLabel(status) && <small>{expiryLabel(status)}</small>}
           {isRouter ? (
             <button disabled={isBusy} onClick={() => apply(false)}>
               Desativar
@@ -60,6 +63,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
       {isConfirming && (
         <span role="group" aria-label="Confirmar ativação">
           Isso altera a configuração working e published do bot.
+          <DurationSelect hours={hours} onChange={setHours} />
           <button className="primary" onClick={() => apply(true)}>Confirmar</button>
           <button onClick={() => setIsConfirming(false)}>Cancelar</button>
         </span>

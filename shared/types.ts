@@ -26,11 +26,14 @@ export interface TracePage {
     hasMore: boolean;
 }
 
+export type BotEnvironment = 'production' | 'test';
+
 export interface Bot {
     botId: string;
     name: string;
     tenant: string;
     routerId: string | null;
+    environment: BotEnvironment | null;
 }
 
 export interface BotSuggestion {
@@ -42,6 +45,7 @@ export interface BulkTracingResult {
     botId: string;
     working: boolean;
     published: boolean;
+    expiresAt?: string | null;
     error?: string;
 }
 
@@ -49,6 +53,14 @@ export interface TracingStatus {
     botId: string;
     working: boolean;
     published: boolean;
+    expiresAt?: string | null;
+}
+
+export interface BlockErrors {
+    botId: string;
+    block: string;
+    errors: number;
+    total: number;
 }
 
 export interface Usage {

@@ -170,6 +170,14 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                     </select>
                 </label>
                 <label>
+                    Ambiente
+                    <select name="environment" defaultValue={editing?.environment ?? ''}>
+                        <option value="">Não classificado</option>
+                        <option value="test">Teste</option>
+                        <option value="production">Produção</option>
+                    </select>
+                </label>
+                <label>
                     Nome
                     <input name="name" defaultValue={editing?.name} required maxLength={100} />
                 </label>

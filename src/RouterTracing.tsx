@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Bot, BulkTracingResult } from '../shared/types';
-import { botsToDisable, botsToEnable, failMissing, STATE_LABELS, tracingState } from './activation';
+import { botsToDisable, botsToEnable, expiryLabel, failMissing, STATE_LABELS, tracingState } from './activation';
 import { api } from './api';
+import { DurationSelect } from './DurationSelect';
 import { TracingSwitch } from './TracingSwitch';
 
 interface Props {
@@ -20,6 +21,7 @@ export function RouterTracing({ routerId, subBots }: Props) {
   const [pending, setPending] = useState<Change>();
   const [busyIds, setBusyIds] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [hours, setHours] = useState(8);
   const path = `tracing?${new URLSearchParams({ router: routerId })}`;
 
   const merge = useCallback((found: BulkTracingResult[]) => {
@@ -47,7 +49,7 @@ export function RouterTracing({ routerId, subBots }: Props) {
     setPending(undefined);
     setMessage('');
     try {
-      const found = await api<BulkTracingResult[]>(path, { method: 'POST', body: { enabled, bots: botIds } });
+      const found = await api<BulkTracingResult[]>(path, { method: 'POST', body: { enabled, hours, bots: botIds } });
       merge(found);
       const failures = found.filter((result) => result.error).length;
       setMessage(
@@ -106,6 +108,7 @@ export function RouterTracing({ routerId, subBots }: Props) {
                   ? `Ativar altera a configuração de ${pendingTarget} e tira os traces da extensão oficial.`
                   : `Desativar o tracing de ${pendingTarget}?`}
               </span>
+              {pending.enabled && <DurationSelect hours={hours} onChange={setHours} />}
               <button className="primary" onClick={() => apply(pending)}>
                 Confirmar
               </button>
@@ -125,6 +128,7 @@ export function RouterTracing({ routerId, subBots }: Props) {
                   <small>
                     {STATE_LABELS[state]}
                     {state === 'failed' && `: ${result?.error}`}
+                    {expiryLabel(result) && `, ${expiryLabel(result)}`}
                   </small>
                 </span>
                 <TracingSwitch

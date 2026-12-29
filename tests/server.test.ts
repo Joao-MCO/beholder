@@ -2,10 +2,12 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConfigStore } from '../server/blip';
 import { setDb, type Db } from '../server/db';
-import { ingestToken } from '../server/env';
+import { encryptSecret } from '../server/crypto';
+import { ingestToken, traceTarget } from '../server/env';
+import { expiryOf, scheduleExpiry } from '../server/expiry';
 import * as h from '../server/handlers';
 import { cleanup, ensureSchema } from '../server/schema';
-import { listTraces, saveTrace, summarize } from '../server/traces';
+import { blockErrors, listTraces, saveTrace, summarize } from '../server/traces';
 import { disableTracing, enableTracing } from '../server/tracing';
 import type { Json } from '../shared/trace';
 import type { TracePage, TraceSummary } from '../shared/types';
@@ -52,6 +54,68 @@ describe('ingestão', () => {
     expect((await send('não é json')).status).toBe(400);
     expect((await send(JSON.stringify({ a: 'x'.repeat(h.MAX_BODY_BYTES) }))).status).toBe(413);
     expect(await count()).toBe(0);
+  });
+});
+
+describe('desligamento automático', () => {
+  it('recusa chamada sem o segredo do cron', async () => {
+    const expire = h.expireHandler(() => {
+      throw new Error('não deveria chamar o Blip');
+    });
+    expect((await expire(req('expire'))).status).toBe(401);
+    expect((await expire(req('expire', { headers: { authorization: 'Bearer segredo-cron' } }))).status).toBe(200);
+  });
+});
+
+describe('reativação durante o desligamento', () => {
+  it('mantém o prazo novo', async () => {
+    process.env.CRON_SECRET = 'segredo-cron';
+    await db.query('UPDATE bots SET authorization_key = $2 WHERE bot_id = $1', [BOT, encryptSecret('Key abc', BOT)]);
+    await scheduleExpiry(db, BOT, 1);
+    await db.query(`UPDATE tracing_expiry SET expires_at = now() - interval '1 minute'`);
+    const target = traceTarget(BOT);
+    const expire = h.expireHandler(() => ({
+      read: async () => ({ TraceTarget: target }),
+      write: async () => scheduleExpiry(db, BOT, 4),
+      readRunning: async () => null,
+      writeRunning: async () => {},
+      services: async () => [],
+    }));
+
+    await expire(req('expire', { headers: { authorization: 'Bearer segredo-cron' } }));
+
+    expect(await expiryOf(db, BOT)).not.toBeNull();
+  });
+});
+
+describe('análise dos traces', () => {
+  const state = (name: string, error?: string) => ({ extensionData: { name }, outputActions: error ? [{ error }] : [] });
+  const save = (botId: string, body: Json) => saveTrace(db, botId, JSON.stringify(body), body);
+  const inputs = async (filter: Parameters<typeof listTraces>[2]) =>
+    (await listTraces(db, [BOT, 'sub'], filter)).items.map((item) => item.input).sort();
+
+  beforeEach(async () => {
+    await save(BOT, { input: 'um', states: [state('Menu 100%'), state('Consulta_API', 'x')] });
+    await save(BOT, { input: 'dois', states: [state('Menu 100 reais'), state('ConsultaXAPI')] });
+    await save('sub', { input: 'tres \u0000 \ud800', states: [state('Consulta_API\u0000 \ud800', 'x')] });
+  });
+
+  it('filtra por bloco sem diferenciar maiúsculas e trata % e _ como texto', async () => {
+    expect(await inputs({ block: 'menu 100%' })).toEqual(['um']);
+    expect(await inputs({ block: 'consulta_' })).toHaveLength(2);
+  });
+
+  it('busca texto no payload e trata % e _ como texto', async () => {
+    expect(await inputs({ text: 'Consulta_API"' })).toEqual(['um']);
+    expect(await inputs({ text: '100%' })).toEqual(['um']);
+  });
+
+  it('conta os erros por bloco, por bot e período', async () => {
+    const found = await blockErrors(db, [BOT], {});
+    expect(found[0]).toEqual({ botId: BOT, block: 'Consulta_API', errors: 1, total: 1 });
+    expect(found.every((item) => item.botId === BOT)).toBe(true);
+    expect(await blockErrors(db, [BOT, 'sub'], {})).toHaveLength(5);
+    expect(await blockErrors(db, [BOT], { from: new Date(Date.now() + 60_000) })).toEqual([]);
   });
 });
 

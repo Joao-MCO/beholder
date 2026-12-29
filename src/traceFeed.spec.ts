@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TracePage } from '../shared/types';
-import { startTraceFeed } from './traceFeed';
+import { fetchSince } from './live';
+import { startTraceFeed, type Filters } from './traceFeed';
 
 const page = (id: string): TracePage => ({
     hasMore: true,
@@ -35,5 +36,29 @@ describe('trace feed', () => {
         await pending.promise;
         await Promise.resolve();
         expect(onChange).not.toHaveBeenCalled();
+    });
+});
+
+describe('trace search', () => {
+    it('does not rescan the whole history while a search has no results', async () => {
+        const fetchPage = vi.fn(async () => ({ items: [], hasMore: false }));
+        const cursors: Record<string, string>[] = [];
+
+        await fetchSince([], async (cursor) => (cursors.push(cursor), fetchPage()), Date.parse('2026-12-29T12:00:00Z'));
+
+        expect(cursors).toEqual([{ afterAt: '2026-12-29T12:00:00.000Z' }]);
+    });
+
+    it('sends the block and only a long enough text to the server', async () => {
+        const pathFor = async (filters: Filters) => {
+            const fetchPage = vi.fn<(path: string) => Promise<TracePage>>(async () => ({ items: [], hasMore: false }));
+            startTraceFeed({ botId: 'bot', filters, fetchPage, onChange: () => {}, onError: () => {} }).stop();
+            await vi.waitFor(() => expect(fetchPage).toHaveBeenCalled());
+            return new URLSearchParams(fetchPage.mock.calls[0][0].split('?')[1]);
+        };
+
+        const searched = await pathFor({ block: 'Menu', text: 'erro' });
+        expect([searched.get('block'), searched.get('text')]).toEqual(['Menu', 'erro']);
+        expect((await pathFor({ text: 'ab' })).has('text')).toBe(false);
     });
 });

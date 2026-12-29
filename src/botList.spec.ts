@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupByRouter, topLevelBots } from './botList';
 
-const bot = (botId: string, routerId: string | null) => ({ botId, name: botId, tenant: '', routerId });
+const bot = (botId: string, routerId: string | null) => ({ botId, name: botId, tenant: '', routerId, environment: null });
 const bots = [bot('router', null), bot('sub', 'router'), bot('alone', null)];
 
 describe('bot list', () => {

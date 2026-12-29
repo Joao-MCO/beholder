@@ -2,6 +2,8 @@ import type { TracePage, TraceSummary } from '../shared/types';
 import { fetchSince, mergeTraces } from './live';
 
 const POLL_INTERVAL_MS = 3_000;
+const MIN_SEARCH_LENGTH = 3;
+const CLOCK_SKEW_MARGIN_MS = 5 * 60_000;
 
 export interface Filters {
     user?: string;
@@ -9,6 +11,8 @@ export interface Filters {
     from?: string;
     to?: string;
     errorsOnly?: boolean;
+    block?: string;
+    text?: string;
     bot?: string;
 }
 
@@ -38,6 +42,8 @@ function tracesPath(
     if (filters.from) params.set('from', new Date(filters.from).toISOString());
     if (filters.to) params.set('to', new Date(filters.to).toISOString());
     if (filters.errorsOnly) params.set('errors', '1');
+    if (filters.block) params.set('block', filters.block);
+    if (filters.text && filters.text.length >= MIN_SEARCH_LENGTH) params.set('text', filters.text);
     return `traces?${params}`;
 }
 
@@ -46,6 +52,7 @@ export function startTraceFeed({ botId, isRouter, filters, fetchPage, onChange, 
     let state: FeedState = { items: [], hasMore: false };
     let isStopped = false;
     let isLoaded = false;
+    const emptySince = filters.text ? Date.now() - CLOCK_SKEW_MARGIN_MS : 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     function publish(next: FeedState) {
@@ -65,7 +72,8 @@ export function startTraceFeed({ botId, isRouter, filters, fetchPage, onChange, 
                 isLoaded = true;
                 publish({ items: page.items, hasMore: page.hasMore });
             } else if (!isPaused?.()) {
-                const found = await fetchSince(state.items, (cursor) => fetchPage(tracesPath(source, cursor)));
+                const fetchCursor = (cursor: Record<string, string>) => fetchPage(tracesPath(source, cursor));
+                const found = await fetchSince(state.items, fetchCursor, emptySince);
                 publish({ ...state, items: mergeTraces(state.items, found) });
             }
             if (!isStopped) onError('');

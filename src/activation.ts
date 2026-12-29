@@ -32,3 +32,15 @@ export function failMissing(botIds: string[], results: Results, error: string): 
         botIds.map((botId) => [botId, results[botId] ?? { botId, working: false, published: false, error }]),
     );
 }
+
+export function expiryLabel(result: Omit<BulkTracingResult, 'botId'> | undefined): string {
+    const isTracing = result?.working || result?.published;
+    if (!isTracing || !result?.expiresAt) return '';
+    const moment = new Date(result.expiresAt).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+    return `desliga em ${moment}`;
+}

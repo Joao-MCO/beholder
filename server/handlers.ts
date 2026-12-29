@@ -4,9 +4,10 @@ import { blipConfig, blipContact, type BotConnector, type ContactConnector } fro
 import { botExists, createBot, deleteBot, findBot, listBots, subBotIds, updateBot } from './bots.js';
 import { contactOperation } from './contact.js';
 import { getDb } from './db.js';
+import { clearExpiry, expireTracing, expiryOf, scheduleExpiry, validHours } from './expiry.js';
 import { botIdFromToken, env, HttpError, safeEqual, traceTarget } from './env.js';
 import { cleanup, STORAGE_LIMIT_MB, usedMb, ensureSchema } from './schema.js';
-import { getPayload, listTraces, saveTrace, type TraceFilter } from './traces.js';
+import { blockErrors, getPayload, listTraces, saveTrace, type TraceFilter } from './traces.js';
 import { disableTracing, enableTracing, forEachBot, tracingStatus } from './tracing.js';
 
 export const MAX_BODY_BYTES = 4_500_000;
@@ -125,6 +126,14 @@ function uuid(value: string | null): string | undefined {
     return value;
 }
 
+const MIN_SEARCH_LENGTH = 3;
+
+function searchText(value: string | null): string | undefined {
+    if (!value) return undefined;
+    if (value.length < MIN_SEARCH_LENGTH) throw new HttpError(400, 'Busque com pelo menos 3 caracteres');
+    return value;
+}
+
 export const traces = handler(['GET'], async (request) => {
     requireSession(request);
     const q = new URL(request.url).searchParams;
@@ -137,10 +146,19 @@ export const traces = handler(['GET'], async (request) => {
         from: date(q.get('from')),
         to: date(q.get('to')),
         errorsOnly: q.get('errors') === '1',
+        block: q.get('block') ?? undefined,
+        text: searchText(q.get('text')),
         before: beforeAt && beforeId ? { at: beforeAt, id: beforeId } : undefined,
         after: afterAt ? { at: afterAt, id: uuid(q.get('afterId')) } : undefined,
     };
     return json(await listTraces(getDb(), await traceSources(request), filter));
+});
+
+export const blockErrorsHandler = handler(['GET'], async (request) => {
+    requireSession(request);
+    const q = new URL(request.url).searchParams;
+    const range = { from: date(q.get('from')), to: date(q.get('to')) };
+    return json(await blockErrors(getDb(), await traceSources(request), range));
 });
 
 export const trace = handler(['GET'], async (request) => {
@@ -166,16 +184,41 @@ export const contactHandler = (connect: ContactConnector) =>
 
 export const contact = contactHandler(blipContact);
 
+function requireCronSecret(request: Request): void {
+    if (!safeEqual(request.headers.get('authorization') ?? '', `Bearer ${env('CRON_SECRET')}`)) {
+        throw new HttpError(401, 'Não autorizado');
+    }
+}
+
 async function enabledFlag(body: Record<string, unknown>): Promise<boolean> {
     if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');
     return body.enabled;
 }
 
-async function botTracing(connect: BotConnector, botId: string, enabled?: boolean) {
+interface TracingChange {
+    enabled: boolean;
+    hours: number;
+}
+
+async function tracingChange(body: Record<string, unknown>): Promise<TracingChange> {
+    const enabled = await enabledFlag(body);
+    return { enabled, hours: enabled ? validHours(body.hours) : 0 };
+}
+
+async function botTracing(connect: BotConnector, botId: string, change?: TracingChange) {
     const store = connect(await findBot(getDb(), botId));
     const target = traceTarget(botId);
-    if (enabled !== undefined) await (enabled ? enableTracing : disableTracing)(getDb(), store, botId, target);
-    return tracingStatus(store, target);
+    if (change?.enabled) {
+        await scheduleExpiry(getDb(), botId, change.hours);
+        await enableTracing(getDb(), store, botId, target);
+    }
+    if (change && !change.enabled) {
+        await disableTracing(getDb(), store, botId, target);
+        await clearExpiry(getDb(), botId);
+    }
+    const status = await tracingStatus(store, target);
+    const isTracing = status.working || status.published;
+    return { ...status, expiresAt: isTracing ? await expiryOf(getDb(), botId) : null };
 }
 
 async function routerTracing(connect: BotConnector, request: Request, routerId: string): Promise<Response> {
@@ -183,12 +226,12 @@ async function routerTracing(connect: BotConnector, request: Request, routerId: 
     const subBots = await subBotIds(getDb(), routerId);
     if (request.method === 'GET') return json(await forEachBot(subBots, (botId) => botTracing(connect, botId)));
     const body = await jsonBody(request);
-    const enabled = await enabledFlag(body);
+    const change = await tracingChange(body);
     const chosen = Array.isArray(body.bots) ? subBots.filter((botId) => (body.bots as unknown[]).includes(botId)) : [];
     if (!chosen.length || chosen.length !== (body.bots as unknown[]).length) {
         throw new HttpError(400, 'Escolha sub-bots deste roteador');
     }
-    return json(await forEachBot(chosen, (botId) => botTracing(connect, botId, enabled)));
+    return json(await forEachBot(chosen, (botId) => botTracing(connect, botId, change)));
 }
 
 export const tracingHandler = (connect: BotConnector) =>
@@ -197,17 +240,25 @@ export const tracingHandler = (connect: BotConnector) =>
         const routerId = new URL(request.url).searchParams.get('router');
         if (routerId) return routerTracing(connect, request, routerId);
         const botId = botParam(request);
-        let enabled: boolean | undefined;
+        let change: TracingChange | undefined;
         if (request.method === 'POST') {
-            enabled = await enabledFlag(await jsonBody(request));
-            if (enabled && (await subBotIds(getDb(), botId)).length) {
+            change = await tracingChange(await jsonBody(request));
+            if (change.enabled && (await subBotIds(getDb(), botId)).length) {
                 throw new HttpError(409, 'Ative os sub-bots; o roteador não gera traces');
             }
         }
-        return json({ botId, ...(await botTracing(connect, botId, enabled)) });
+        return json({ botId, ...(await botTracing(connect, botId, change)) });
     });
 
 export const tracing = tracingHandler(blipConfig);
+
+export const expireHandler = (connect: BotConnector) =>
+    handler(['GET'], async (request) => {
+        requireCronSecret(request);
+        const disable = async (botId: string) =>
+            disableTracing(getDb(), connect(await findBot(getDb(), botId)), botId, traceTarget(botId));
+        return json(await expireTracing(getDb(), disable));
+    });
 
 export const usage = handler(['GET'], async (request) => {
     requireSession(request);
@@ -216,8 +267,6 @@ export const usage = handler(['GET'], async (request) => {
 });
 
 export const cleanupHandler = handler(['GET'], async (request) => {
-    if (!safeEqual(request.headers.get('authorization') ?? '', `Bearer ${env('CRON_SECRET')}`)) {
-        throw new HttpError(401, 'Não autorizado');
-    }
+    requireCronSecret(request);
     return json({ dropped: await cleanup(getDb()) });
 });

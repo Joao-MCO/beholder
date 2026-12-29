@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Json } from '../shared/trace';
-import type { TracePage } from '../shared/types';
+import type { Bot, TracePage } from '../shared/types';
 import type { BotConnector } from './blip';
 import { setDb, type Db } from './db';
 import { ingestToken } from './env';
@@ -171,6 +171,21 @@ describe('bot registry', () => {
         expect((await bots(request('bots?bot=bot-a', 'DELETE'))).status).toBe(500);
         expect((await db.query('SELECT * FROM traces')).rows).toHaveLength(1);
         expect((await db.query('SELECT * FROM bots WHERE router_id = $1', ['bot-a'])).rows).toHaveLength(1);
+    });
+
+    it('guarda o ambiente, mantém quando ausente e recusa valor inválido', async () => {
+        const environmentOf = async () => ((await (await bots(request('bots'))).json()) as Bot[])[0].environment;
+        const update = (body: Record<string, unknown>) =>
+            bots(request('bots?bot=bot-a', 'PUT', { name: 'bot-a', tenant: 'contrato', ...body }));
+
+        await register('bot-a');
+        expect(await environmentOf()).toBeNull();
+        expect((await update({ environment: 'production' })).status).toBe(200);
+        expect((await update({})).status).toBe(200);
+        expect(await environmentOf()).toBe('production');
+        expect((await update({ environment: 'outro' })).status).toBe(400);
+        expect((await update({ environment: null })).status).toBe(200);
+        expect(await environmentOf()).toBeNull();
     });
 
     it('exige sessão nas rotas', async () => {

@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { Bot, TraceSummary } from '../shared/types';
+import { BlockErrors } from './BlockErrors';
 import { TraceCard } from './TraceCard';
 import { TraceDetail } from './TraceDetail';
 import { UserPanel } from './UserPanel';
 import type { Filters } from './traceFeed';
 import { useTraces } from './useTraces';
 
-const NO_FILTERS = { user: '', channel: '', from: '', to: '', errorsOnly: false, bot: '' };
+const NO_FILTERS = { user: '', channel: '', from: '', to: '', errorsOnly: false, bot: '', block: '', text: '' };
 
 export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[] }) {
   const isRouter = subBots.length > 0;
   const botName = (id: string) => (isRouter ? (subBots.find((bot) => bot.botId === id)?.name ?? id) : undefined);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [userText, setUserText] = useState('');
+  const [blockText, setBlockText] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [showsBlockErrors, setShowsBlockErrors] = useState(false);
   const [channels, setChannels] = useState<string[]>([]);
   const [selected, setSelected] = useState<{ trace: TraceSummary; block: number }>();
   const [userOf, setUserOf] = useState<TraceSummary>();
@@ -22,10 +26,14 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setFilters((current) => (current.user === userText ? current : { ...current, user: userText }));
+      setFilters((current) => {
+        const typed = { user: userText, block: blockText, text: searchText };
+        const isSame = current.user === typed.user && current.block === typed.block && current.text === typed.text;
+        return isSame ? current : { ...current, ...typed };
+      });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [userText]);
+  }, [userText, blockText, searchText]);
 
   useEffect(() => {
     setChannels((known) => {
@@ -35,6 +43,13 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
   }, [items]);
 
   const set = (patch: Filters) => setFilters((current) => ({ ...current, ...patch }));
+
+  const errorSource = () => ({
+    [isRouter ? 'router' : 'bot']: botId,
+    ...(filters.bot && { bot: filters.bot }),
+    ...(filters.from && { from: new Date(filters.from).toISOString() }),
+    ...(filters.to && { to: new Date(filters.to).toISOString() }),
+  });
 
   return (
     <>
@@ -58,6 +73,14 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
           <input type="search" value={userText} onChange={(event) => setUserText(event.target.value)} />
         </label>
         <label>
+          Bloco
+          <input type="search" value={blockText} onChange={(event) => setBlockText(event.target.value)} />
+        </label>
+        <label>
+          Texto no trace
+          <input type="search" placeholder="3 letras ou mais" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+        </label>
+        <label>
           Canal
           <select value={filters.channel} onChange={(event) => set({ channel: event.target.value })}>
             <option value="">Todos</option>
@@ -78,6 +101,7 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
           <input type="checkbox" checked={filters.errorsOnly} onChange={(event) => set({ errorsOnly: event.target.checked })} />
           Só com erro
         </label>
+        <button onClick={() => setShowsBlockErrors(true)}>Erros por bloco</button>
         <button aria-pressed={trackingMode} onClick={() => setTrackingMode((isOn) => !isOn)}>
           Tracking Mode
         </button>
@@ -106,6 +130,9 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
       ))}
       {hasMore && <button onClick={loadOlder}>Carregar mais antigos</button>}
 
+      {showsBlockErrors && (
+        <BlockErrors source={errorSource()} botName={botName} onSelect={setBlockText} onClose={() => setShowsBlockErrors(false)} />
+      )}
       {userOf && <UserPanel trace={userOf} botName={botName(userOf.botId)} onClose={() => setUserOf(undefined)} />}
       {selected && <TraceDetail {...selected} onClose={() => setSelected(undefined)} />}
     </>
