@@ -18,34 +18,19 @@ de comportamento está fora deste ciclo, mas a suíte precisa continuar verde.
 10.[SPEC]        Marcar a tarefa e o critério de aceite na spec.
 ```
 
-Comandos com o gerenciador de pacotes escolhido no `init` do shark-setup funcionam igual
-(`yarn test run`, `npm run test run`, `pnpm test run`, `bun run test run`).
-
 ## Onde ficam os testes
 
-Ao lado do fonte, sufixo `.spec.ts`:
-
-```
-src/models/identity.vo.ts
-src/models/identity.vo.spec.ts      <- exemplo real do boilerplate
-src/services/sessions.service.ts
-src/services/sessions.service.spec.ts
-```
-
-Fixtures/dados de teste ficam na mesma pasta do spec (pares de chaves RSA, templates e payloads
-podem ser gerados no `beforeAll`). Nada de dado de produção em teste.
+Ao lado do fonte, sufixo `.spec.ts` (ex.: `server/tracing.ts` e `server/tracing.spec.ts`). Testes de ponta a ponta do servidor ficam em `tests/`.
 
 ## Camadas
 
-| Camada        | Como                                                                                                                  | Quando                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Unit          | Vitest puro                                                                                                           | Value objects, helpers e formatters (`src/models`, `src/helpers`) |
-| Service       | `vi.mock("../database")` e `vi.mock("../providers")` — `mongoDb` e `ProviderFactory` são singletons importados direto | Toda lógica de `src/services`                                     |
-| Rota          | Handler do `EdgeController` chamado direto com `{ req, res }` fake — sem subir Express                                | Todo contrato HTTP novo                                           |
-| Ponta a ponta | Blip/MongoDB reais em ambiente controlado                                                                             | Antes de entregar, na homologação                                 |
+| Camada    | Como                                                     |
+| --------- | -------------------------------------------------------- |
+| Unit      | Vitest puro (`shared/`, funções de `src/`)               |
+| Servidor  | PGlite e `BotConnector` ou `ConfigStore` falsos          |
+| Extensão  | `chrome`, `window` e `fetch` falsos com `vi.stubGlobal`  |
+| Homologação | Blip real em bot DEV, só quando pedido                 |
 
--   Nada de rede real em teste: mock das chamadas Blip (classe `Blip` via factory) e das coleções
-    Mongo.
--   Teste de rota valida o payload que chega no handler e o status/body que volta.
+Nada de rede real nem dado de produção em teste.
 
-Tarefa não concluída se `vitest run`, `tsc --noEmit` ou `eslint` falharem.
+Tarefa não concluída se `npm test`, `npm run typecheck` ou `npm run lint` falharem.

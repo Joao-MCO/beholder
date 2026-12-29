@@ -1,9 +1,5 @@
 # Commits (Conventional Commits)
 
-commitlint (`@commitlint/config-conventional`) valida a mensagem no hook `commit-msg` e o
-commitizen abre o formulário no hook `prepare-commit-msg`. Os hooks só existem depois de
-`<PM> run husky:prepare` no projeto gerado.
-
 ## Comportamento obrigatório
 
 -   Nunca rodar `git commit` sem confirmação explícita do usuário.
@@ -33,15 +29,13 @@ type(scope): descrição curta no imperativo
 | `perf`     | Performance                  |
 | `style`    | Formatação                   |
 
-Scopes sugeridos: `sessions`, `messages`, `campaigns`, `providers`, `env`, `openapi`, `specs`,
-`deploy`.
+Scopes usados: `bots`, `traces`, `roteadores`, `extension`, `specs`, `deploy`.
 
-Exemplos reais da casa:
+Exemplos do histórico:
 
 ```
-fix(cv): mudança da url
-feat(sessions): fechar sessões em aberto
-docs(specs): adiciona spec 001 do endpoint de sessões
+feat(extension): ativa o tracing dos sub-bots pelo portal
+fix(traces): ativa o tracing no bot em execução, sem publicar o fluxo
 ```
 
 Um commit por unidade lógica.

@@ -6,7 +6,7 @@ código: o que entra, o que sai, o que dá erro e como provar que funciona.
 ## Regras
 
 -   Nome: `NNN-kebab-case.md`, numeração sequencial (`001-`, `002-`).
--   Template e seções obrigatórias: `docs/specs/README.md`.
+-   Seções: Objetivo, Contrato, Regras, Critérios de aceite, Riscos e Pendências.
 -   Status no topo: `draft` → `approved` → `done`. Só implementar spec `approved` (o usuário aprova).
 -   Critério de aceite tem que ser testável e apontar para o teste que o cobre.
 -   Tarefas em ordem TDD: cada tarefa diz qual teste nasce vermelho primeiro.
