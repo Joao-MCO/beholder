@@ -45,3 +45,35 @@ export function inputLabel(input: string): string {
   );
   return origin && destination ? `Redirecionamento: ${origin} → ${destination}` : input;
 }
+
+const MAX_TRACKINGS = 20;
+const MAX_TRACKING_TEXT = 200;
+
+const trackingText = (value: unknown) => text(value).slice(0, MAX_TRACKING_TEXT);
+
+function parsedSettings(action: unknown): unknown {
+  const settings = field(action, 'parsedSettings') ?? field(action, 'settings');
+  if (typeof settings !== 'string') return settings;
+  try {
+    return JSON.parse(settings);
+  } catch {
+    return undefined;
+  }
+}
+
+export function trackingsOf(state: unknown) {
+  return actionsOf(state)
+    .filter(({ action }) => text(field(action, 'type')).toLowerCase() === 'trackevent')
+    .map(({ action }) => parsedSettings(action))
+    .filter(isObject)
+    .slice(0, MAX_TRACKINGS)
+    .map((settings) => {
+      const extras = field(settings, 'extras');
+      const entries = isObject(extras) ? Object.entries(extras).slice(0, MAX_TRACKINGS) : [];
+      return {
+        category: trackingText(field(settings, 'category')),
+        action: trackingText(field(settings, 'action')),
+        extras: Object.fromEntries(entries.map(([key, value]) => [trackingText(key), trackingText(value)])),
+      };
+    });
+}

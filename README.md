@@ -60,6 +60,12 @@ Diante de um trace que apareça incompleto, abra **JSON bruto** e compare com `s
 - A limpeza roda uma vez por dia. Acima de 800 MB, os dias mais antigos são apagados antes dos 7 dias.
 - O plano Hobby da Vercel é restrito a uso não comercial.
 
+## Usuário e trackings
+
+- **Tracking Mode**, nos filtros, mostra categoria, ação e extras dos TrackEvents abaixo de cada bloco.
+- Clicar no identificador do usuário abre as variáveis de contexto e o contato, para criar, editar, apagar ou **Zerar contexto** (só as variáveis). As alterações valem no bot real e não têm desfazer.
+- Os dados são lidos com a chave do bot dono do trace (`owner`), que em sub-bots costuma ser o roteador; o dono precisa estar cadastrado.
+
 ## Ainda não feito
 
-Edição de contato e variáveis, zerar contexto e Tracking Mode.
+Apagar também o nome e os extras do usuário (a lixeira da extensão oficial) e remover um extra do contato.

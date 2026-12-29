@@ -119,7 +119,7 @@ Já feitas: vínculo de sub-bots a um roteador, ativação e desativação em lo
 
 ## Fora do escopo
 
-Modo Tracking, filtrar por usuário com um clique, abrir contato, zerar contexto e publicar a extensão na Chrome Web Store ficam para specs próprias.
+Tracking Mode (spec 004), contato e contexto (spec 005), filtrar por usuário com um clique e publicar a extensão na Chrome Web Store ficam para specs próprias.
 
 ## Riscos
 

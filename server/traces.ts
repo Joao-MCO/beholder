@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { blockName, field, hasError, hasWarning, list, millis, text, actionsOf } from '../shared/trace.js';
+import { blockName, field, hasError, hasWarning, list, millis, text, actionsOf, trackingsOf } from '../shared/trace.js';
 import type { TracePage, TraceSummary } from '../shared/types.js';
 import type { Db } from './db.js';
 import { ensureSchema, RETENTION_DAYS } from './schema.js';
@@ -13,6 +13,7 @@ export function summarize(body: unknown): Omit<TraceSummary, 'id' | 'receivedAt'
     elapsedMs: millis(field(state, 'elapsedMilliseconds')),
     error: hasError(state) || actionsOf(state).some(({ action }) => hasError(action)),
     warning: hasWarning(state) || actionsOf(state).some(({ action }) => hasWarning(action)),
+    trackings: trackingsOf(state),
   }));
   const traceActions = actionsOf(trace);
   return {
@@ -24,6 +25,7 @@ export function summarize(body: unknown): Omit<TraceSummary, 'id' | 'receivedAt'
     warning:
       hasWarning(trace) || traceActions.some(({ action }) => hasWarning(action)) || blocks.some((b) => b.warning),
     actionCount: traceActions.length,
+    trackings: trackingsOf(trace),
     blocks,
   };
 }

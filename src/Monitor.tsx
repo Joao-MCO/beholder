@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Bot, TraceSummary } from '../shared/types';
 import { TraceCard } from './TraceCard';
 import { TraceDetail } from './TraceDetail';
+import { UserPanel } from './UserPanel';
 import type { Filters } from './traceFeed';
 import { useTraces } from './useTraces';
 
@@ -14,6 +15,9 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
   const [userText, setUserText] = useState('');
   const [channels, setChannels] = useState<string[]>([]);
   const [selected, setSelected] = useState<{ trace: TraceSummary; block: number }>();
+  const [userOf, setUserOf] = useState<TraceSummary>();
+  const [trackingMode, setTrackingMode] = useState(false);
+  const [onlyTracked, setOnlyTracked] = useState(false);
   const { items, hasMore, error, isLoading, loadOlder } = useTraces(botId, filters, isRouter);
 
   useEffect(() => {
@@ -74,6 +78,15 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
           <input type="checkbox" checked={filters.errorsOnly} onChange={(event) => set({ errorsOnly: event.target.checked })} />
           Só com erro
         </label>
+        <button aria-pressed={trackingMode} onClick={() => setTrackingMode((isOn) => !isOn)}>
+          Tracking Mode
+        </button>
+        {trackingMode && (
+          <label className="check">
+            <input type="checkbox" checked={onlyTracked} onChange={(event) => setOnlyTracked(event.target.checked)} />
+            Só blocos com tracking
+          </label>
+        )}
       </fieldset>
 
       {error && <p role="alert">{error}</p>}
@@ -81,10 +94,19 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
       {!isLoading && items.length === 0 && <p className="center">Nenhum trace nos últimos 7 dias para estes filtros.</p>}
 
       {items.map((trace) => (
-        <TraceCard key={trace.id} trace={trace} botName={botName(trace.botId)} onSelect={(block) => setSelected({ trace, block })} />
+        <TraceCard
+          key={trace.id}
+          trace={trace}
+          botName={botName(trace.botId)}
+          trackingMode={trackingMode}
+          onlyTracked={onlyTracked}
+          onSelect={(block) => setSelected({ trace, block })}
+          onUser={() => setUserOf(trace)}
+        />
       ))}
       {hasMore && <button onClick={loadOlder}>Carregar mais antigos</button>}
 
+      {userOf && <UserPanel trace={userOf} botName={botName(userOf.botId)} onClose={() => setUserOf(undefined)} />}
       {selected && <TraceDetail {...selected} onClose={() => setSelected(undefined)} />}
     </>
   );

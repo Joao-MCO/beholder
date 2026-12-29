@@ -15,6 +15,11 @@ const action = (type: string, elapsedMilliseconds: number, error: string | null 
   error,
 });
 
+const tracking = (category: string, name: string) => ({
+  ...action('TrackEvent', 12),
+  parsedSettings: { category, action: name, extras: { origem: 'demonstração' } },
+});
+
 const state = (name: string, ms: number, inputActions: unknown[] = [], outputActions: unknown[] = []) => ({
   id: name.toLowerCase().replaceAll(' ', '-'),
   extensionData: { name },
@@ -32,7 +37,7 @@ export const demoTraces = [
     elapsedMilliseconds: 112,
     states: [
       state('Início', 4),
-      state('Boas-vindas', 61, [action('SendMessage', 40)], [action('TrackEvent', 12)]),
+      state('Boas-vindas', 61, [action('SendMessage', 40)], [tracking('menu', 'boas-vindas enviada')]),
       state('Menu', 47, [action('ExecuteScriptV2', 9)]),
     ],
   },

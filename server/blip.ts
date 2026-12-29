@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { field, isObject, list, text, type Json } from '../shared/trace.js';
-import type { BotSuggestion } from '../shared/types.js';
+import type { BotSuggestion, ContextVariable, UserContact } from '../shared/types.js';
 import { HttpError } from './env.js';
 
 export type Version = 'working' | 'published';
@@ -141,5 +141,74 @@ export const blipConfig: BotConnector = (credentials) => ({
             emptyWhenNeverSaved,
         );
         return routerServices(resource, routerId);
+    },
+});
+
+export interface ContactStore {
+    variables(identity: string): Promise<ContextVariable[]>;
+    setVariable(identity: string, variable: ContextVariable): Promise<void>;
+    deleteVariable(identity: string, name: string): Promise<void>;
+    contact(identity: string): Promise<UserContact | null>;
+    saveContact(contact: UserContact): Promise<void>;
+}
+
+export type ContactConnector = (credentials: BotCredentials) => ContactStore;
+
+const BUILDER = 'postmaster@builder.msging.net';
+const CRM = 'postmaster@crm.msging.net';
+
+const variableUri = (identity: string, name: string) =>
+    `/contexts/${identity}/${encodeURIComponent(name).replaceAll('%40', '@')}`;
+
+function userContact(resource: unknown, identity: string): UserContact {
+    const extras = field(resource, 'extras');
+    return {
+        identity,
+        name: text(field(resource, 'name')),
+        email: text(field(resource, 'email')),
+        phoneNumber: text(field(resource, 'phoneNumber')),
+        extras: isObject(extras)
+            ? Object.fromEntries(Object.entries(extras).map(([key, value]) => [key, text(value)]))
+            : {},
+    };
+}
+
+export const blipContact: ContactConnector = (credentials) => ({
+    async variables(identity) {
+        const uri = `/contexts/${identity}?withContextValues=true`;
+        const resource = await runCommand(credentials, { method: 'get', to: BUILDER, uri }).catch(emptyWhenNeverSaved);
+        return list(field(resource, 'items')).map((item) => ({
+            name: text(field(item, 'name')),
+            type: text(field(item, 'type')) || 'text/plain',
+            value: text(field(item, 'value')),
+        }));
+    },
+    async setVariable(identity, { name, value, type }) {
+        const resource: unknown = type.includes('json') ? JSON.parse(value) : value;
+        const uri = variableUri(identity, name);
+        await runCommand(credentials, { method: 'set', to: BUILDER, uri, type, resource });
+    },
+    async deleteVariable(identity, name) {
+        const uri = variableUri(identity, name);
+        await runCommand(credentials, { method: 'delete', to: BUILDER, uri }).catch(emptyWhenNeverSaved);
+    },
+    async contact(identity) {
+        const resource = await runCommand(credentials, { method: 'get', to: CRM, uri: `/contacts/${identity}` }).catch(
+            (error) => {
+                emptyWhenNeverSaved(error);
+                return null;
+            },
+        );
+        return resource ? userContact(resource, identity) : null;
+    },
+    async saveContact(contact) {
+        const filled = Object.fromEntries(Object.entries(contact).filter(([, value]) => value !== ''));
+        await runCommand(credentials, {
+            method: 'merge',
+            to: CRM,
+            uri: '/contacts',
+            type: 'application/vnd.lime.contact+json',
+            resource: filled,
+        });
     },
 });

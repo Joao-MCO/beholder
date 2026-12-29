@@ -3,6 +3,7 @@ export interface BlockSummary {
   elapsedMs: number | null;
   error: boolean;
   warning: boolean;
+  trackings?: Tracking[];
 }
 
 export interface TraceSummary {
@@ -17,6 +18,7 @@ export interface TraceSummary {
   warning: boolean;
   actionCount: number;
   blocks: BlockSummary[];
+  trackings?: Tracking[];
 }
 
 export interface TracePage {
@@ -52,4 +54,31 @@ export interface TracingStatus {
 export interface Usage {
   usedMb: number;
   limitMb: number;
+}
+
+export interface Tracking {
+  category: string;
+  action: string;
+  extras: Record<string, string>;
+}
+
+export interface ContextVariable {
+  name: string;
+  value: string;
+  type: string;
+}
+
+export interface UserContact {
+  identity: string;
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
+  extras: Record<string, string>;
+}
+
+export interface ContactView {
+  identity: string;
+  owner: string;
+  variables: ContextVariable[];
+  contact: UserContact | null;
 }

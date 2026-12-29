@@ -2,12 +2,12 @@
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
-import type { BotConnector } from '../server/blip.js';
+import type { BotConnector, ContactConnector } from '../server/blip.js';
 import type { Db } from '../server/db.js';
 import type { Json } from '../shared/trace.js';
 import { DEMO_BOT_KEY, DEMO_ENV, demoBots } from './demo-data.js';
 
-const ROUTES = ['session', 'bots', 'traces', 'trace', 'tracing', 'usage', 'cleanup'];
+const ROUTES = ['session', 'bots', 'traces', 'trace', 'tracing', 'usage', 'cleanup', 'contact'];
 
 function demoConnector(): BotConnector {
   const configs = new Map<string, Json>();
@@ -19,6 +19,27 @@ function demoConnector(): BotConnector {
     readRunning: async () => null,
     writeRunning: async () => {},
     services: async () => [{ botId: 'bot-suporte', name: 'Bot de suporte (demo)' }],
+  });
+}
+
+function demoContactConnector(): ContactConnector {
+  const variables = new Map([
+    ['nome', { name: 'nome', value: 'Pessoa de exemplo', type: 'text/plain' }],
+    ['stateid@fluxo-demo', { name: 'stateid@fluxo-demo', value: 'menu', type: 'text/plain' }],
+  ]);
+  let contact = { identity: '', name: 'Pessoa de exemplo', extras: { plano: 'demo' } as Record<string, string> };
+  return () => ({
+    variables: async () => [...variables.values()],
+    setVariable: async (_identity, variable) => {
+      variables.set(variable.name, variable);
+    },
+    deleteVariable: async (_identity, name) => {
+      variables.delete(name);
+    },
+    contact: async (identity) => ({ ...contact, identity }),
+    saveContact: async (next) => {
+      contact = { ...contact, ...next };
+    },
   });
 }
 
@@ -50,6 +71,7 @@ export function devApi(): Plugin {
   const demo = process.env.BEHOLDER_DEMO === '1';
   let database: Promise<Db> | undefined;
   const connect = demoConnector();
+  const connectContact = demoContactConnector();
   let seeded = false;
 
   async function run(server: ViteDevServer, request: Request): Promise<Response> {
@@ -78,6 +100,10 @@ export function devApi(): Plugin {
       const handlers = await server.ssrLoadModule('/server/handlers.ts');
       const factory = file === 'bots' ? handlers.botsHandler : handlers.tracingHandler;
       return factory(connect)(request);
+    }
+    if (demo && file === 'contact') {
+      const handlers = await server.ssrLoadModule('/server/handlers.ts');
+      return handlers.contactHandler(connectContact)(request);
     }
     const module = await server.ssrLoadModule(`/api/${file}.ts`);
     return module.default.fetch(request);

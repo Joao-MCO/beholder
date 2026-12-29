@@ -10,6 +10,9 @@ Todo acesso do servidor à Blip passa por `server/blip.ts` (`blipConfig`), injet
 - Builder: buckets `blip_portal:builder_working_configuration` e `builder_published_configuration`.
 - Bot em execução: documento `Application` em `lime://<bot>@msging.net/configuration/caller`, para `postmaster@msging.net`.
 
+- Contexto do usuário: `/contexts/{identity}` para `postmaster@builder.msging.net`.
+- Contato: `/contacts` para `postmaster@crm.msging.net`.
+
 ## Segurança
 
 - Nunca logar `Authorization`, chave, payload ou URL de ingestão.

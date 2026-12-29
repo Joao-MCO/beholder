@@ -1,7 +1,8 @@
 import { isObject } from '../shared/trace.js';
 import { login, logoutCookie, requireSession } from './auth.js';
-import { blipConfig, type BotConnector } from './blip.js';
+import { blipConfig, blipContact, type BotConnector, type ContactConnector } from './blip.js';
 import { botExists, createBot, deleteBot, findBot, listBots, subBotIds, updateBot } from './bots.js';
+import { contactOperation } from './contact.js';
 import { getDb } from './db.js';
 import { botIdFromToken, env, HttpError, safeEqual, traceTarget } from './env.js';
 import { cleanup, STORAGE_LIMIT_MB, usedMb, ensureSchema } from './schema.js';
@@ -154,6 +155,18 @@ export const trace = handler(['GET'], async (request) => {
   if (payload === null) throw new HttpError(404, 'Trace não encontrado ou expirado');
   return new Response(payload, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 });
+
+export const contactHandler = (connect: ContactConnector) =>
+  handler(['POST'], async (request) => {
+    requireSession(request);
+    const body = await jsonBody(request);
+    const [botId, id, at] = [body.bot, body.id, body.at].map((value) => (typeof value === 'string' ? value : ''));
+    const receivedAt = date(at);
+    if (!botId || !uuid(id) || !receivedAt) throw new HttpError(400, 'Informe bot, id e at');
+    return json(await contactOperation(getDb(), connect, body, { botId, id, at: receivedAt }));
+  });
+
+export const contact = contactHandler(blipContact);
 
 async function enabledFlag(body: Record<string, unknown>): Promise<boolean> {
   if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'Informe enabled');

@@ -48,7 +48,7 @@ extension/    extensão do Chrome (Manifest V3), JavaScript sem build
 dev/          rotas /api no vite dev e dados de demonstração
 tests/        testes de ponta a ponta do servidor
 scripts/      demo.mjs
-docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão
+docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto
 ```
 
 ## Módulos
@@ -114,6 +114,7 @@ App                    porta de autenticação
 | `/api/traces` | GET `?bot=` ou `?router=[&bot=]`; `user`, `channel`, `from`, `to`, `errors`, `beforeAt`+`beforeId`, `afterAt`+`afterId` | sessão |
 | `/api/trace` | GET `?bot&id&at` | sessão |
 | `/api/tracing` | GET/POST `?bot=` ou `?router=` | sessão |
+| `/api/contact` | POST `{bot,id,at,operation}` (`server/contact.ts`) | sessão |
 | `/api/usage` | GET | sessão |
 | `/api/cleanup` | GET (cron diário, 04:00 UTC) | `Bearer CRON_SECRET` |
 
