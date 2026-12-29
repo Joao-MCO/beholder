@@ -47,7 +47,7 @@ Sem rota nova. A extensão usa as que existem, com a sessão do app:
 - A ativação age nos sub-bots escolhidos, nunca no roteador.
 - O painel da extensão aparece só na página de serviços do roteador.
 - Um redirecionamento entre sub-bots aparece como "Redirecionamento: origem → destino"; o conteúdo original fica no JSON.
-- O app lista só roteadores e bots avulsos. Os sub-bots aparecem dentro do roteador, em uma lista recolhida.
+- O app lista só roteadores e bots avulsos. Os sub-bots aparecem dentro do roteador, no painel de ativação (spec 007).
 - Em **Gerenciar bots**, os sub-bots podem ser editados e excluídos, agrupados por roteador e recolhidos.
 - A ativação salva os originais, grava o Builder e só então altera o bot em execução. Se o Builder falhar, o bot em execução não é tocado. Se a última etapa falhar, o estado aparece como "parcial"; repetir ou desativar resolve.
 - A visão do roteador ordena os traces de todos os sub-bots juntos e mostra o nome de cada um.

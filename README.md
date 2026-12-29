@@ -21,7 +21,7 @@ No `npm run dev` o Blip não alcança o `localhost`: não ative o tracing aponta
 1. Crie o projeto na Vercel a partir deste repositório.
 2. Adicione o Neon pelo Marketplace, na região de São Paulo (a mesma das funções, `gru1`), e confirme que `DATABASE_URL` é a conexão com pool.
 3. Cadastre no painel da Vercel todas as variáveis de `.env.example` (o `.env` local não vai no deploy). `PUBLIC_BASE_URL` é o domínio de **produção**: URLs de preview exigem login e bloqueiam o Blip.
-4. Faça o deploy, entre com `APP_PASSWORD`, cadastre o bot em **Gerenciar bots** e clique em **Ativar tracing**.
+4. Faça o deploy, entre com `APP_PASSWORD`, cadastre o bot em **Gerenciar bots** e ligue a chave de tracing. Em um roteador, use o botão **Ativação**.
 5. Envie uma mensagem ao bot de teste. Não é preciso publicar o fluxo.
 
 As tabelas são criadas no primeiro acesso.

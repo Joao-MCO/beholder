@@ -160,14 +160,79 @@ pre { overflow: auto; font-size: .8rem; padding: .75rem; border-radius: 8px; bac
 .bot-form { display: grid; gap: .6rem; }
 .variable { overflow-wrap: anywhere; }
 
-.router { margin-top: 1rem; padding: .75rem 1rem; }
-.router ul { list-style: none; padding: 0; }
-.router li, .router .actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: .5rem; }
+.router { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-top: 1rem; padding: .6rem 1rem; }
+.tracing-state { display: inline-flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.switch-actions, .detail-actions { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
+.switch-actions { flex: none; }
+input[type='checkbox'][role='switch'] {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 2.6rem;
+    height: 1.45rem;
+    margin: 0;
+    border-radius: 999px;
+    border: 1px solid var(--field-line);
+    background: var(--surface-2);
+    cursor: pointer;
+}
+input[type='checkbox'][role='switch']::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.45rem - 6px);
+    height: calc(1.45rem - 6px);
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform .15s;
+}
+input[type='checkbox'][role='switch']:checked { background: var(--pink); border-color: var(--pink); }
+input[type='checkbox'][role='switch']:checked::before { background: var(--navy); transform: translateX(1.15rem); }
+input[type='checkbox'][role='switch']:disabled { cursor: not-allowed; opacity: .55; }
+
+dialog.drawer {
+    width: min(30rem, 100vw);
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+    border-radius: 12px 0 0 12px;
+}
+.drawer-bar { position: sticky; top: -1.25rem; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .5rem 0; background: var(--surface); }
+.drawer-bar p { flex-basis: 100%; margin: 0; }
+.confirmation { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; flex-basis: 100%; padding: .6rem .75rem; border: 1px solid var(--warn); border-radius: 8px; }
+.confirmation span { flex-basis: 100%; overflow-wrap: anywhere; }
+.activation-list { list-style: none; margin: 0; padding: 0; }
+.activation-list li { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.activation-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.activation-name small { color: var(--muted); }
+
+dialog.user-dialog { width: min(58rem, 94vw); }
+.user-columns { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.user-columns nav { display: grid; gap: .5rem; }
+.user-columns nav h3 { margin: .5rem 0 0; }
+.user-columns nav ul { list-style: none; max-height: 40vh; overflow: auto; margin: 0; padding: 2px; }
+.user-columns nav button[aria-current] { text-align: left; overflow-wrap: anywhere; }
+.user-columns nav ul button { width: 100%; border-color: transparent; font-weight: 500; }
+.user-columns button[aria-current='true'], .user-columns button[aria-current='true']:hover:not(:disabled) { background: var(--pink); border-color: var(--pink); color: var(--navy); }
+.user-search { display: flex; gap: .4rem; }
+.user-search input { flex: 1; }
+.user-detail { min-width: 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.user-detail h3 { margin-top: 0; overflow-wrap: anywhere; }
+.user-detail pre { max-height: 45vh; white-space: pre-wrap; overflow-wrap: anywhere; }
+.user-detail dl { display: grid; gap: .6rem; margin: 0 0 1rem; }
+.user-detail dt { font-size: .8rem; color: var(--muted); }
+.user-detail dd { margin: 0; overflow-wrap: anywhere; }
 
 .trackings { list-style: none; margin: .4rem 0; padding: 0; font-size: .82rem; }
 .trackings li { display: flex; flex-direction: column; border-left: 3px solid var(--pink); padding-left: .5rem; margin-bottom: .35rem; overflow-wrap: anywhere; }
 .trackings li + li::before { content: none; }
 
+@media (max-width: 640px) {
+    .user-columns { grid-template-columns: minmax(0, 1fr); }
+    .user-columns nav ul { max-height: 25vh; }
+}
 @media (max-width: 560px) {
     .brand { flex-basis: 100%; }
     .filters label { flex: 1 1 100%; }

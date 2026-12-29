@@ -1,24 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Bot, BulkTracingResult } from '../shared/types';
+import { botsToDisable, botsToEnable, failMissing, STATE_LABELS, tracingState } from './activation';
 import { api } from './api';
+import { TracingSwitch } from './TracingSwitch';
 
 interface Props {
   routerId: string;
   subBots: Bot[];
 }
 
-function describe(result: BulkTracingResult | undefined) {
-  if (!result) return 'consultando…';
-  if (result.error) return `falhou: ${result.error}`;
-  if (result.working && result.published) return 'ativo';
-  return result.working || result.published ? 'parcial' : 'inativo';
+interface Change {
+  enabled: boolean;
+  botIds: string[];
 }
 
 export function RouterTracing({ routerId, subBots }: Props) {
+  const drawer = useRef<HTMLDialogElement>(null);
   const [results, setResults] = useState<Record<string, BulkTracingResult>>({});
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
+  const [pending, setPending] = useState<Change>();
+  const [busyIds, setBusyIds] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const path = `tracing?${new URLSearchParams({ router: routerId })}`;
 
@@ -26,22 +26,28 @@ export function RouterTracing({ routerId, subBots }: Props) {
     setResults((known) => ({ ...known, ...Object.fromEntries(found.map((result) => [result.botId, result])) }));
   }, []);
 
-  const fail = useCallback((failure: unknown) => setMessage((failure as Error).message), []);
+  const ids = subBots.map((bot) => bot.botId);
+  const idList = ids.join();
+
+  const refresh = useCallback(
+    () =>
+      api<BulkTracingResult[]>(path).then(merge, (failure: Error) => {
+        setMessage(failure.message);
+        setResults((known) => failMissing(idList.split(','), known, failure.message));
+      }),
+    [path, idList, merge],
+  );
 
   useEffect(() => {
-    api<BulkTracingResult[]>(path).then(merge, fail);
-  }, [path, merge, fail]);
+    void refresh();
+  }, [refresh]);
 
-  const toggle = (botId: string) => {
-    setChosen((current) => (current.includes(botId) ? current.filter((id) => id !== botId) : [...current, botId]));
-  };
-
-  async function apply(enabled: boolean) {
-    setIsBusy(true);
-    setIsConfirming(false);
+  async function apply({ enabled, botIds }: Change) {
+    setBusyIds(botIds);
+    setPending(undefined);
     setMessage('');
     try {
-      const found = await api<BulkTracingResult[]>(path, { method: 'POST', body: { enabled, bots: chosen } });
+      const found = await api<BulkTracingResult[]>(path, { method: 'POST', body: { enabled, bots: botIds } });
       merge(found);
       const failures = found.filter((result) => result.error).length;
       setMessage(
@@ -50,45 +56,89 @@ export function RouterTracing({ routerId, subBots }: Props) {
           : 'Feito. Já vale para as próximas mensagens.',
       );
     } catch (failure) {
-      fail(failure);
+      setResults({});
+      await refresh();
+      setMessage((failure as Error).message);
     } finally {
-      setIsBusy(false);
+      setBusyIds([]);
     }
   }
 
+  const states = ids.map((botId) => tracingState(results[botId]));
+  const activeCount = states.filter((state) => state === 'on').length;
+  const failedCount = states.filter((state) => state === 'failed').length;
+  const summary = states.includes('loading')
+    ? 'consultando…'
+    : `${activeCount} de ${subBots.length}${failedCount ? ` (${failedCount} falharam)` : ''}`;
+  const pendingTarget =
+    pending?.botIds.length === 1
+      ? subBots.find((bot) => bot.botId === pending.botIds[0])?.name
+      : `${pending?.botIds.length} bots`;
+  const isBusy = busyIds.length > 0;
+  const enableIds = botsToEnable(ids, results);
+  const disableIds = botsToDisable(ids, results);
+
   return (
-    <details className="router">
-      <summary>Sub-bots ({subBots.length})</summary>
-      <ul>
-        {subBots.map((bot) => (
-          <li key={bot.botId}>
-            <label>
-              <input type="checkbox" checked={chosen.includes(bot.botId)} onChange={() => toggle(bot.botId)} /> {bot.name}
-            </label>
-            <span>Tracing {describe(results[bot.botId])}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="actions">
-        <button onClick={() => setChosen(subBots.map((bot) => bot.botId))}>Marcar todos</button>
-        {isConfirming ? (
-          <span role="group" aria-label="Confirmar ativação">
-            Isso altera a configuração de {chosen.length} bot(s) e tira os traces da extensão oficial.
-            <button className="primary" onClick={() => apply(true)}>Confirmar</button>
-            <button onClick={() => setIsConfirming(false)}>Cancelar</button>
-          </span>
-        ) : (
-          <>
-            <button className="primary" disabled={isBusy || !chosen.length} onClick={() => setIsConfirming(true)}>
-              Ativar marcados
-            </button>
-            <button disabled={isBusy || !chosen.length} onClick={() => apply(false)}>
-              Desativar marcados
-            </button>
-          </>
-        )}
-        {message && <span role="status">{message}</span>}
-      </div>
-    </details>
+    <div className="router">
+      <span>
+        Sub-bots com tracing: {summary}
+      </span>
+      <button className="primary" onClick={() => drawer.current?.showModal()}>
+        Ativação
+      </button>
+      <dialog ref={drawer} className="drawer" aria-labelledby="activation-title" onClose={() => setPending(undefined)}>
+        <header>
+          <h2 id="activation-title">Lista de bots</h2>
+          <button onClick={() => drawer.current?.close()}>Fechar</button>
+        </header>
+        <p>Selecione os bots que serão monitorados.</p>
+        <div className="drawer-bar">
+          <button disabled={isBusy || !disableIds.length} onClick={() => setPending({ enabled: false, botIds: disableIds })}>
+            Desativar todos
+          </button>
+          <button disabled={isBusy || !enableIds.length} onClick={() => setPending({ enabled: true, botIds: enableIds })}>
+            Ativar todos
+          </button>
+          {pending && (
+            <div className="confirmation" role="group" aria-label="Confirmar alteração">
+              <span>
+                {pending.enabled
+                  ? `Ativar altera a configuração de ${pendingTarget} e tira os traces da extensão oficial.`
+                  : `Desativar o tracing de ${pendingTarget}?`}
+              </span>
+              <button className="primary" onClick={() => apply(pending)}>
+                Confirmar
+              </button>
+              <button onClick={() => setPending(undefined)}>Cancelar</button>
+            </div>
+          )}
+          {message && <p role="status">{message}</p>}
+        </div>
+        <ul className="activation-list">
+          {subBots.map((bot) => {
+            const result = results[bot.botId];
+            const state = busyIds.includes(bot.botId) ? 'loading' : tracingState(result);
+            return (
+              <li key={bot.botId}>
+                <span className="activation-name">
+                  {bot.name}
+                  <small>
+                    {STATE_LABELS[state]}
+                    {state === 'failed' && `: ${result?.error}`}
+                  </small>
+                </span>
+                <TracingSwitch
+                  name={bot.name}
+                  state={state}
+                  isBusy={isBusy}
+                  onEnable={() => setPending({ enabled: true, botIds: [bot.botId] })}
+                  onDisable={() => apply({ enabled: false, botIds: [bot.botId] })}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </dialog>
+    </div>
   );
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TracingStatus, Usage } from '../shared/types';
+import { STATE_LABELS, tracingState } from './activation';
 import { api } from './api';
+import { TracingSwitch } from './TracingSwitch';
 
 export function TracingControl({ botId, isRouter = false }: { botId: string; isRouter?: boolean }) {
   const [status, setStatus] = useState<TracingStatus>();
@@ -17,6 +19,7 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
     api<Usage>('usage').then(setUsage, fail);
   }, [path, fail]);
 
+  const state = isBusy ? 'loading' : tracingState(status);
   const isActive = Boolean(status?.working && status.published);
   const isPartial = Boolean(status && status.working !== status.published);
 
@@ -37,23 +40,22 @@ export function TracingControl({ botId, isRouter = false }: { botId: string; isR
   return (
     <div className="tracing">
       {status && (!isRouter || isActive || isPartial) && (
-        <span>
-          {isRouter ? 'Tracing no próprio roteador' : 'Tracing'} {isActive ? 'ativo' : isPartial ? 'parcial' : 'inativo'}
-        </span>
-      )}
-      {status && !isConfirming && (
-        <>
-          {!isActive && !isRouter && (
-            <button className="primary" disabled={isBusy} onClick={() => setIsConfirming(true)}>
-              Ativar tracing
-            </button>
-          )}
-          {(isActive || isPartial) && (
+        <span className="tracing-state">
+          {isRouter ? 'Tracing no próprio roteador' : 'Tracing'} {STATE_LABELS[state]}
+          {isRouter ? (
             <button disabled={isBusy} onClick={() => apply(false)}>
               Desativar
             </button>
+          ) : (
+            <TracingSwitch
+              name="bot"
+              state={state}
+              isBusy={isBusy || isConfirming}
+              onEnable={() => setIsConfirming(true)}
+              onDisable={() => apply(false)}
+            />
           )}
-        </>
+        </span>
       )}
       {isConfirming && (
         <span role="group" aria-label="Confirmar ativação">
