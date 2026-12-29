@@ -80,9 +80,9 @@
     .primary { background: #f551b1; border-color: #f551b1; color: #121528; }
     .primary:hover:not(:disabled) { background: #f56bbc; }
     :focus-visible { outline: 2px solid #faa2d5; outline-offset: 2px; }
-    .list { max-height: 40vh; overflow: auto; }
+    .list { max-height: 40vh; overflow: hidden auto; }
     .list:not(:empty) { border: 1px solid #2a2b4d; border-radius: 8px; padding: 4px; }
-    label { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
+    label { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; overflow-wrap: anywhere; }
     label:hover { background: #1b1c36; }
     input { accent-color: #f551b1; margin: 0; }
     .output { max-height: 20vh; overflow: auto; white-space: pre-line; color: #b6b8d2; }
