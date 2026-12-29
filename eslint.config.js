@@ -24,6 +24,7 @@ export default defineConfig(
                 fetch: 'readonly',
                 importScripts: 'readonly',
                 URL: 'readonly',
+                URLSearchParams: 'readonly',
                 Option: 'readonly',
                 globalThis: 'readonly',
                 location: 'readonly',

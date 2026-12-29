@@ -109,8 +109,9 @@ const appModule = (globalThis as unknown as { beholderApp: AppModule }).beholder
 
 const child = { shortName: 'formprd', identity: 'formprd@msging.net', longName: '[PRD] Formulario', tenantId: 'sharkdev' };
 const bot: Bot = { botId: 'formdev', name: 'Form DEV', tenant: 'sharkdev', authorizationKey: 'Key abc' };
-const fakeApp = (hasSession = true) => ({
+const fakeApp = (hasSession = true, isApproved = true) => ({
     hasSession: vi.fn(async () => hasSession),
+    authorize: vi.fn(async () => isApproved),
     activate: vi.fn<(router: string, sent: Bot) => Promise<void>>(async () => undefined),
 });
 
@@ -187,6 +188,19 @@ describe('sub-bot activation on the portal page', () => {
         expect(flow.subBotOf({ identity: 'x@msging.net' })).toEqual({ botId: 'x', name: 'x', tenant: '' });
         expect(flow.needsConfirmation(child)).toBe(true);
         expect(flow.needsConfirmation({ shortName: 'formdev' })).toBe(false);
+    });
+});
+
+describe('activation confirmation', () => {
+    it('asks for approval before fetching any key', async () => {
+        const app = fakeApp(true, false);
+        const portal = portalWith({ formprd: btoa('segredo') });
+        const result = await flow.activateAll({ children: [child], router: 'router', portal, app });
+        expect(result.status).toBe('denied');
+        expect(app.authorize).toHaveBeenCalledWith('router', [
+            { botId: 'formprd', name: '[PRD] Formulario', tenant: 'sharkdev' },
+        ]);
+        expect(portal.request).not.toHaveBeenCalled();
     });
 });
 

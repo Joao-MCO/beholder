@@ -1,6 +1,8 @@
 (() => {
   const PORTAL_HOST = /^[a-z0-9-]+\.blip\.ai$/;
-  const BOT_FIELDS = ['botId', 'name', 'tenant', 'authorizationKey'];
+  const LISTED_FIELDS = ['botId', 'name', 'tenant'];
+  const BOT_FIELDS = [...LISTED_FIELDS, 'authorizationKey'];
+  const MAX_LISTED_BOTS = 500;
 
   function createApp(fetcher, baseUrl) {
     async function call(method, path, body) {
@@ -50,10 +52,16 @@
     return protocol === 'https:' && PORTAL_HOST.test(hostname);
   }
 
+  const hasStringFields = (bot, fields) => fields.every((field) => typeof bot?.[field] === 'string');
+
   function isValidMessage(message) {
     if (message?.type === 'session') return true;
-    if (message?.type !== 'activate') return false;
-    return typeof message.router === 'string' && BOT_FIELDS.every((field) => typeof message.bot?.[field] === 'string');
+    if (message?.type === 'authorization') return typeof message.id === 'string';
+    if (typeof message?.router !== 'string') return false;
+    if (message.type === 'activate') return hasStringFields(message.bot, BOT_FIELDS);
+    if (message.type !== 'authorize' || !Array.isArray(message.bots)) return false;
+    const isWithinLimit = message.bots.length > 0 && message.bots.length <= MAX_LISTED_BOTS;
+    return isWithinLimit && message.bots.every((bot) => hasStringFields(bot, LISTED_FIELDS));
   }
 
   globalThis.beholderApp = { createApp, isPortalSender, isValidMessage };

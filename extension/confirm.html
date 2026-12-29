@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beholder: confirmar ativação</title>
+    <style>
+      body { font: 14px sans-serif; margin: 16px; }
+      ul { max-height: 340px; overflow: auto; padding-left: 20px; }
+      button { margin-right: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Ativar o tracing?</h1>
+    <p id="summary" role="status">Carregando…</p>
+    <p id="production" role="alert" hidden></p>
+    <ul id="bots"></ul>
+    <p>Os traces desses bots deixam de ir para a extensão oficial. Se você não pediu isto, cancele.</p>
+    <button id="approve" disabled>Ativar</button>
+    <button id="cancel">Cancelar</button>
+    <script src="lib.js"></script>
+    <script src="confirm.js"></script>
+  </body>
+</html>

@@ -84,6 +84,7 @@
 
   async function activateAll({ children, router, portal, app, onProgress }) {
     if (!(await app.hasSession())) return { status: 'login' };
+    if (!(await app.authorize(router, children.map(subBotOf)))) return { status: 'denied' };
     const outcomes = [];
     for (let start = 0; start < children.length; start += BATCH_SIZE) {
       const batch = children.slice(start, start + BATCH_SIZE);

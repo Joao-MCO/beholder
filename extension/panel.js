@@ -1,9 +1,10 @@
 (() => {
-  const { routerFromPath, isRouterPage, findChildren, listSources, subBotOf, needsConfirmation, uniqueChildren, activateAll, createSession } =
+  const { routerFromPath, isRouterPage, findChildren, listSources, subBotOf, uniqueChildren, activateAll, createSession } =
     globalThis.beholderProbe;
   const portal = createSession(WebSocket);
   const CALL_TIMEOUT_MS = 60000;
   const NAVIGATION_CHECK_MS = 500;
+  const DECISION_CHECK_MS = 1000;
 
   function callBackground(message) {
     const id = crypto.randomUUID();
@@ -24,7 +25,18 @@
     });
   }
 
+  async function authorize(router, bots) {
+    const id = await callBackground({ type: 'authorize', router, bots });
+    let decision = 'pending';
+    while (decision === 'pending') {
+      await new Promise((resolve) => setTimeout(resolve, DECISION_CHECK_MS));
+      decision = await callBackground({ type: 'authorization', id });
+    }
+    return decision === 'approved';
+  }
+
   const app = {
+    authorize,
     hasSession: () => callBackground({ type: 'session' }),
     activate: (router, bot) => callBackground({ type: 'activate', router, bot }),
   };
@@ -94,14 +106,12 @@
 
     async function activateChosen() {
       const chosen = chosenChildren();
-      const productionCount = chosen.filter(needsConfirmation).length;
-      const question = `${productionCount} dos ${chosen.length} marcados parecem ser de produção. Ativar o tracing mesmo assim?`;
-      if (productionCount && !window.confirm(question)) return 'Ativação cancelada.';
-      output.textContent = 'Ativando…';
+      output.textContent = 'Confirme na janela da extensão…';
       const onProgress = (done, total) => {
         output.textContent = `Ativando… ${done} de ${total}`;
       };
       const result = await activateAll({ children: chosen, router, portal, app, onProgress });
+      if (result.status === 'denied') return 'Ativação cancelada.';
       return result.status === 'login' ? LOGIN_MESSAGE : summarize(result);
     }
 
