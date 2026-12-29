@@ -38,7 +38,7 @@ Mensagens aceitas apenas de `confirm.html`: `describe` e `decide`.
 - [x] Fechar a janela cancela o pedido. (`extension/background.spec.ts`)
 - [x] O painel pede a confirmação antes de buscar chaves. (`extension/lib.spec.ts`)
 - [x] A ponte repassa só as mensagens da própria janela. (`extension/bridge.spec.ts`)
-- [ ] Ativação real no portal, com a janela de confirmação. (teste manual)
+- [x] Ativação real no portal, com a janela de confirmação. (teste manual)
 
 ## Riscos
 

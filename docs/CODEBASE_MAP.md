@@ -48,7 +48,7 @@ extension/    extensão do Chrome (Manifest V3), JavaScript sem build
 dev/          rotas /api no vite dev e dados de demonstração
 tests/        testes de ponta a ponta do servidor
 scripts/      demo.mjs
-docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis
+docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis; em rascunho, 008 segurança da ativação pela extensão, 009 desligamento automático, 010 análise dos traces, 011 exportar trace, 012 fim do backup do Application
 ```
 
 ## Módulos
@@ -184,6 +184,7 @@ Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
 ## Convenções
 
 - Comandos: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run demo`.
+- O GitHub Actions (`.github/workflows/ci.yml`) roda `lint`, testes e `build`. O `buildCommand` da `vercel.json` repete os três, então um erro impede o deploy.
 - Specs em `docs/specs/`, TDD, código em inglês sem comentários, commits em Conventional Commits pt-BR.
 - `handler()` transforma `HttpError` em `{error}`; outros erros viram 500 e só o nome da classe vai para o log.
 - POST e PUT exigem `application/json`.
@@ -195,7 +196,7 @@ Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
 - Um script em uma página `*.blip.ai` pode pedir uma confirmação, mas não aprová-la. Aprovado um bot, ele ainda pode disputar o envio com outra chave desse bot.
 - A chave do sub-bot passa pelo mundo da página e por `window.postMessage`.
 - Um 409 no cadastro pela extensão sobrescreve nome, chave e `routerId` sem perguntar.
-- Desativar pela tela não pede confirmação.
+- Desativar um único bot pela tela não pede confirmação.
 
 ### Comportamento
 
@@ -203,16 +204,14 @@ Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
 - O backup `application-document` é gravado, mas nenhum código o lê; desativar não o apaga.
 - Sem `settings.flow` no `Application`, a gravação é pulada em silêncio e o estado fica inativo.
 - Depois de trocar `PUBLIC_BASE_URL` ou o segredo, desativar não faz nada e excluir responde 409 até ativar e desativar de novo.
-- `deleteBot` executa os comandos sem transação.
+- `deleteBot` usa um único comando SQL porque `Db` não tem transação.
 - Ao vivo, um trace que apareça com horário mais de 10 s anterior ao mais novo só entra quando a consulta reinicia.
 - `tsconfig.json` não inclui `extension/`: o `tsc` não verifica `lib.spec.ts`.
-- `panel.js` e `confirm.js` não têm teste.
 - A confirmação de produção só reconhece `prd` no nome.
 
 ### Documentação desatualizada
 
-- `dev/demo-data.ts` e `shared/trace.ts` tratam o formato do trace como não validado; um trace real já foi recebido.
-- `server/db.ts`, `schema.ts`, `traces.ts`, `handlers.ts` e `src/live.ts` têm indentação de 2 espaços e comentários em português.
+- O formato do trace foi inferido de clientes antigos, por isso a leitura em `shared/trace.ts` é tolerante. Um trace real já foi recebido.
 
 ## Onde mexer
 

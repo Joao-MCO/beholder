@@ -25,7 +25,7 @@ Sem rota ou mensagem nova.
 - [x] Login, traces, diálogos e listas seguem a paleta nos dois temas. (conferido na demonstração)
 - [x] O painel e a janela de confirmação seguem a identidade, e elementos ocultos continuam ocultos. (conferido em prévia)
 - [x] Os testes existentes continuam passando.
-- [ ] Extensão conferida no portal real. (teste manual)
+- [x] Extensão conferida no portal real. (teste manual)
 
 ## Riscos
 
