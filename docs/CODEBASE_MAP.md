@@ -48,7 +48,7 @@ extension/    extensão do Chrome (Manifest V3), JavaScript sem build
 dev/          rotas /api no vite dev e dados de demonstração
 tests/        testes de ponta a ponta do servidor
 scripts/      demo.mjs
-docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis; em rascunho, 008 segurança da ativação pela extensão, 009 desligamento automático, 010 análise dos traces, 011 exportar trace, 012 fim do backup do Application
+docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis; 008 segurança da ativação pela extensão, 009 desligamento automático, 010 análise dos traces (falta a linha do tempo), 011 exportar trace, 012 fim do backup do Application
 ```
 
 ## Módulos
@@ -60,6 +60,7 @@ docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extens�
 | `handlers.ts` | Toda a camada HTTP | `ingest`, `session`, `botsHandler`, `traces`, `trace`, `tracingHandler`, `usage`, `cleanupHandler` |
 | `auth.ts` | Login por senha, sessão HMAC sem estado | `login`, `requireSession`, `logoutCookie` |
 | `blip.ts` | Cliente de `/commands` | `blipConfig`, `ConfigStore`, `RunningConfiguration` |
+| `expiry.ts` | Prazo do tracing e desligamento dos vencidos | `scheduleExpiry`, `expireTracing`, `validHours` |
 | `bots.ts` | Cadastro de bots | `createBot`, `updateBot`, `deleteBot`, `listBots`, `findBot`, `subBotIds` |
 | `tracing.ts` | Ligar, desligar e consultar tracing | `enableTracing`, `disableTracing`, `tracingStatus`, `forEachBot` (lotes de 5) |
 | `traces.ts` | Resumo, gravação e consulta | `summarize`, `saveTrace`, `listTraces`, `getPayload` |
@@ -98,7 +99,7 @@ App                    porta de autenticação
 | Arquivo | Mundo | Papel |
 |---|---|---|
 | `lib.js` | página | Lógica pura e interceptação de `WebSocket.send` |
-| `panel.js` | página | Painel flutuante, visível só em `/template/master` |
+| `panel.js` | página | Ícone que abre o painel flutuante, com botão de minimizar; visível só em `/template/master` |
 | `confirm.html`, `confirm.js` | página da extensão | Janela que aprova a ativação |
 | `bridge.js` | isolado | Repassa mensagens entre página e processo de fundo |
 | `background.js` | processo de fundo | Valida origem e formato; guarda as aprovações; URL do app fixa |
@@ -111,10 +112,12 @@ App                    porta de autenticação
 | `/api/ingest/<botId>.<hmac>` | POST (204) | token HMAC |
 | `/api/session` | GET, POST, DELETE | GET exige sessão |
 | `/api/bots` | GET (`?suggest=`), POST, PUT `?bot=`, DELETE `?bot=[&force=1]` | sessão |
-| `/api/traces` | GET `?bot=` ou `?router=[&bot=]`; `user`, `channel`, `from`, `to`, `errors`, `beforeAt`+`beforeId`, `afterAt`+`afterId` | sessão |
+| `/api/traces` | GET `?bot=` ou `?router=[&bot=]`; `user`, `channel`, `from`, `to`, `errors`, `block`, `text`, `beforeAt`+`beforeId`, `afterAt`+`afterId` | sessão |
 | `/api/trace` | GET `?bot&id&at` | sessão |
 | `/api/tracing` | GET/POST `?bot=` ou `?router=` | sessão |
 | `/api/contact` | POST `{bot,id,at,operation}` (`server/contact.ts`) | sessão |
+| `/api/block-errors` | GET `?bot=` ou `?router=[&bot=]`; `from`, `to` | sessão |
+| `/api/expire` | GET (Vercel Schedules, a cada 30 min) | `Bearer CRON_SECRET` |
 | `/api/usage` | GET | sessão |
 | `/api/cleanup` | GET (cron diário, 04:00 UTC) | `Bearer CRON_SECRET` |
 
@@ -172,7 +175,8 @@ Na visão do roteador entram o próprio roteador e os sub-bots vinculados.
 |---|---|
 | `traces` | resumo e payload; particionada por dia; chave `(received_at, id)` |
 | `bots` | nome, tenant, chave cifrada, `router_id` |
-| `tracing_backup` | originais por `(bot_id, version)`: `working`, `published`, `application`, `application-document` |
+| `tracing_backup` | originais das `Trace*` por `(bot_id, version)`: `working`, `published`, `application` |
+| `tracing_expiry` | horário em que o tracing de cada bot é desligado |
 | `login_failures` | 5 falhas em 15 min bloqueiam o IP |
 
 Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
@@ -195,19 +199,19 @@ Retenção de 7 dias; acima de 800 MB os dias mais antigos saem antes.
 
 - Um script em uma página `*.blip.ai` pode pedir uma confirmação, mas não aprová-la. Aprovado um bot, ele ainda pode disputar o envio com outra chave desse bot.
 - A chave do sub-bot passa pelo mundo da página e por `window.postMessage`.
-- Um 409 no cadastro pela extensão sobrescreve nome, chave e `routerId` sem perguntar.
+- A extensão só atualiza um bot já cadastrado se a janela de confirmação mostrou a atualização; o nome e o ambiente são mantidos.
 - Desativar um único bot pela tela não pede confirmação.
 
 ### Comportamento
 
 - Se a gravação do `Application` falhar, os buckets já apontam para o app: o estado fica parcial, e repetir ou desativar resolve.
-- O backup `application-document` é gravado, mas nenhum código o lê; desativar não o apaga.
+- Cópias antigas `application-document` podem existir em `tracing_backup`; nada as grava nem lê.
 - Sem `settings.flow` no `Application`, a gravação é pulada em silêncio e o estado fica inativo.
 - Depois de trocar `PUBLIC_BASE_URL` ou o segredo, desativar não faz nada e excluir responde 409 até ativar e desativar de novo.
 - `deleteBot` usa um único comando SQL porque `Db` não tem transação.
 - Ao vivo, um trace que apareça com horário mais de 10 s anterior ao mais novo só entra quando a consulta reinicia.
 - `tsconfig.json` não inclui `extension/`: o `tsc` não verifica `lib.spec.ts`.
-- A confirmação de produção só reconhece `prd` no nome.
+- Bot sem ambiente classificado só é reconhecido como produção pelo `prd` no nome.
 
 ### Documentação desatualizada
 

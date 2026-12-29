@@ -21,7 +21,7 @@ No `npm run dev` o Blip não alcança o `localhost`: não ative o tracing aponta
 1. Crie o projeto na Vercel a partir deste repositório.
 2. Adicione o Neon pelo Marketplace, na região de São Paulo (a mesma das funções, `gru1`), e confirme que `DATABASE_URL` é a conexão com pool.
 3. Cadastre no painel da Vercel todas as variáveis de `.env.example` (o `.env` local não vai no deploy). `PUBLIC_BASE_URL` é o domínio de **produção**: URLs de preview exigem login e bloqueiam o Blip.
-4. Faça o deploy, entre com `APP_PASSWORD`, cadastre o bot em **Gerenciar bots** e ligue a chave de tracing. Em um roteador, use o botão **Ativação**.
+4. Faça o deploy, entre com `APP_PASSWORD`, cadastre o bot em **Gerenciar bots** e ligue a chave de tracing. Em um roteador, use o botão **Ativação**. O tracing desliga sozinho depois do prazo escolhido (8 horas por padrão).
 5. Envie uma mensagem ao bot de teste. Não é preciso publicar o fluxo.
 
 As tabelas são criadas no primeiro acesso.
@@ -33,7 +33,7 @@ O fluxo roda nos sub-bots, então é neles que o tracing precisa ser ativado.
 1. Cadastre o roteador em **Gerenciar bots**.
 2. Instale a extensão: em `chrome://extensions`, ligue o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extension/`. A URL do app fica em `extension/background.js` e em `host_permissions` no `extension/manifest.json`.
 3. Entre no app no mesmo Chrome e abra a página do roteador no portal da Blip.
-4. Na extensão, clique em **Listar sub-bots**, marque os que quiser (ou **Marcar todos**) e clique em **Ativar marcados**. A extensão abre uma janela própria para você confirmar os bots; só depois obtém a chave de cada um no portal, cadastra no app e ativa.
+4. Na página do roteador no portal, clique no ícone da Shark Dev, depois em **Listar sub-bots**, marque os que quiser (ou **Marcar todos**) e clique em **Ativar marcados**. A extensão abre uma janela própria para você confirmar os bots, indicando os que já estão cadastrados e serão atualizados; só depois obtém a chave de cada um no portal, cadastra no app e ativa.
 
 Depois de atualizar o código de `extension/`, recarregue a extensão em `chrome://extensions` e a guia do portal.
 

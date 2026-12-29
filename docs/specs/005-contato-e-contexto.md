@@ -1,6 +1,6 @@
 # 005 — Contato e contexto do usuário
 
-**Status:** approved
+**Status:** done
 
 ## Objetivo
 
@@ -36,7 +36,7 @@ Todas devolvem `{ identity, owner, variables, contact }`. Erros: `400`, `401`, `
 - [x] Sem sessão, `401`. (`server/contact.spec.ts`)
 - [x] Zerar apaga tudo e informa falhas parciais. (`server/contact.spec.ts`)
 - [x] Os comandos usam os destinos documentados, preservam o tipo e tratam "não encontrado" como vazio. (`server/contact.spec.ts`)
-- [ ] Ler, editar e zerar com um contato de teste real. (teste manual)
+- [x] Ler, editar e zerar com um contato de teste real. (teste manual)
 
 ## Riscos
 
