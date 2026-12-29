@@ -160,6 +160,19 @@ describe('bot registry', () => {
         expect((await bots(request('bots?bot=router&force=1', 'DELETE'))).status).toBe(409);
     });
 
+    it('não apaga nada quando a exclusão falha no meio', async () => {
+        await register('bot-a');
+        await register('sub', { routerId: 'bot-a' });
+        await sendTrace(ingestToken('bot-a'), 'oi');
+        await db.query(`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'recusado'; END $$`);
+        await db.query('CREATE TRIGGER refuse_delete BEFORE DELETE ON bots FOR EACH ROW EXECUTE FUNCTION refuse()');
+
+        expect((await bots(request('bots?bot=bot-a', 'DELETE'))).status).toBe(500);
+        expect((await db.query('SELECT * FROM traces')).rows).toHaveLength(1);
+        expect((await db.query('SELECT * FROM bots WHERE router_id = $1', ['bot-a'])).rows).toHaveLength(1);
+    });
+
     it('exige sessão nas rotas', async () => {
         cookie = '';
         for (const route of [bots, tracing, handlers.traces, handlers.trace, handlers.usage]) {

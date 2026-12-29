@@ -158,8 +158,11 @@ export async function deleteBot(db: Db, botId: string, connect: BotConnector, is
             throw new HttpError(409, `${error.message}. Exclua esse sub-bot antes do roteador.`);
         });
     }
-    await db.query('UPDATE bots SET router_id = NULL WHERE router_id = $1', [botId]);
-    await db.query('DELETE FROM traces WHERE bot_id = $1', [botId]);
-    await db.query('DELETE FROM tracing_backup WHERE bot_id = $1', [botId]);
-    await db.query('DELETE FROM bots WHERE bot_id = $1', [botId]);
+    await db.query(
+        `WITH unlinked AS (UPDATE bots SET router_id = NULL WHERE router_id = $1),
+              removed_traces AS (DELETE FROM traces WHERE bot_id = $1),
+              removed_backups AS (DELETE FROM tracing_backup WHERE bot_id = $1)
+         DELETE FROM bots WHERE bot_id = $1`,
+        [botId],
+    );
 }

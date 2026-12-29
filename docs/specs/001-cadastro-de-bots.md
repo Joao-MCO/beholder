@@ -29,7 +29,7 @@ Cadastrar os chatbots pela própria aplicação e alternar entre eles, sem edita
 - Na edição, chave em branco mantém a atual. Trocar o tenant exige informar a chave de novo.
 - Ao salvar, a conexão é testada apenas com leitura. Configuração nunca salva no Builder (código 67) conta como vazia (`server/blip.spec.ts`).
 - A assinatura da URL de ingestão é um HMAC do `botId` com `TRACE_INGEST_SECRET`.
-- Excluir é recusado enquanto o tracing estiver ativo (`409`) ou se não der para confirmar no Blip (`502`). A tela pede confirmação, e os traces do bot são apagados junto.
+- Excluir é recusado enquanto o tracing estiver ativo (`409`) ou se não der para confirmar no Blip (`502`). A tela pede confirmação, e os traces do bot são apagados junto, em um único comando: se algo falhar, nada é apagado (`server/bots.spec.ts`).
 - Quando não dá para confirmar (bot removido no Blip, chave revogada), a tela oferece **Excluir mesmo assim** (`force=1`), avisando que o bot, se ainda existir, pode continuar apontando para cá e que o destino original salvo será perdido.
 - `force` nunca apaga um bot com tracing confirmado como ativo e vale só para o próprio bot: os sub-bots de um roteador seguem com a checagem normal. Se um sub-bot não puder ser confirmado, excluir o roteador responde `409` pedindo para excluir o sub-bot antes.
 - Variáveis de ambiente: `DATABASE_URL`, `PUBLIC_BASE_URL`, `TRACE_INGEST_SECRET`, `CRON_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`, `APP_PASSWORD` e `SESSION_SECRET`. As três `BLIP_*` deixam de existir.
@@ -63,4 +63,4 @@ Os testes ficam em `server/bots.spec.ts`, salvo indicação.
 
 ## Pendências
 
-1. O código anterior a esta spec tem comentários em português e indentação de 2 espaços; o ajuste fica para uma tarefa separada.
+Nenhuma.
