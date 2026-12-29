@@ -87,13 +87,10 @@ describe('running configuration', () => {
         expect(running.application).toBe(original);
     });
 
-    it('keeps the original document encrypted before writing', async () => {
+    it('keeps only the trace variables, never a copy of the whole document', async () => {
         await enableTracing(db, store, 'bot', TARGET);
-        const { rows } = await db.query<{ original: string }>(
-            `SELECT original FROM tracing_backup WHERE bot_id = 'bot' AND version = 'application-document'`,
-        );
-        expect(rows).toHaveLength(1);
-        expect(rows[0].original).not.toContain('identifier');
+        const { rows } = await db.query<{ version: string }>('SELECT version FROM tracing_backup ORDER BY version');
+        expect(rows.map((row) => row.version)).toEqual(['application', 'published', 'working']);
     });
 
     it('reports the state of the running bot', async () => {

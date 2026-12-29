@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { isObject, type Json } from '../shared/trace.js';
 import type { BulkTracingResult } from '../shared/types.js';
 import type { ConfigStore, RunningConfiguration, Version } from './blip.js';
-import { encryptSecret } from './crypto.js';
 import type { Db } from './db.js';
 import { HttpError, INGEST_PATH } from './env.js';
 import { ensureSchema } from './schema.js';
@@ -92,7 +91,6 @@ export async function enableTracing(db: Db, store: ConfigStore, botId: string, t
         const settings = traceSettings(running.application);
         if (!isOurs(settings)) {
             await saveBackup(db, botId, 'application', JSON.stringify(pick(settings)));
-            await saveBackup(db, botId, 'application-document', encryptSecret(running.application, botId));
         }
     }
     for (const { version, config } of configs) await store.write(version, { ...config, ...ours });

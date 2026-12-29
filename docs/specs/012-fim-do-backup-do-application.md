@@ -1,6 +1,6 @@
 # 012 — Fim do backup do documento do Application
 
-**Status:** draft
+**Status:** done
 
 ## Objetivo
 
@@ -18,11 +18,11 @@ Sem mudança de rota.
 
 ## Critérios de aceite
 
-- [ ] Ativar não grava `application-document`. (`server/tracing.spec.ts`)
+- [x] Ativar não grava `application-document`. (`server/tracing.spec.ts`)
 
 ## Tarefas (cada uma começa pelo teste vermelho)
 
-- [ ] Remover a gravação.
+- [x] Remover a gravação.
 
 ## Riscos
 
