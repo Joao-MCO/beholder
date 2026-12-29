@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Bot, BotSuggestion } from '../shared/types';
-import { api } from './api';
+import { api, ApiError } from './api';
+import { groupByRouter } from './botList';
 
 interface Props {
     bots: Bot[];
@@ -12,6 +13,7 @@ export function BotManager({ bots, onChange, onClose }: Props) {
     const dialog = useRef<HTMLDialogElement>(null);
     const [editing, setEditing] = useState<Bot>();
     const [removing, setRemoving] = useState('');
+    const [unverifiable, setUnverifiable] = useState('');
     const [isBusy, setIsBusy] = useState(false);
     const [error, setError] = useState('');
     const [routerId, setRouterId] = useState('');
@@ -79,8 +81,54 @@ export function BotManager({ bots, onChange, onClose }: Props) {
     }
 
     async function remove(botId: string) {
-        await run(() => api(`bots?${new URLSearchParams({ bot: botId })}`, { method: 'DELETE' }));
+        const isForced = unverifiable === botId;
+        const query = new URLSearchParams({ bot: botId, ...(isForced && { force: '1' }) });
+        const isRemoved = await run(() =>
+            api(`bots?${query}`, { method: 'DELETE' }).catch((failure) => {
+                if (failure instanceof ApiError && failure.status === 502) setUnverifiable(botId);
+                throw failure;
+            }),
+        );
+        if (isRemoved || isForced) stopRemoving();
+    }
+
+    function startRemoving(botId: string) {
+        setUnverifiable('');
+        setError('');
+        setRemoving(botId);
+    }
+
+    function stopRemoving() {
         setRemoving('');
+        setUnverifiable('');
+    }
+
+    function renderBot(bot: Bot) {
+        const isUnverifiable = unverifiable === bot.botId;
+        return (
+            <>
+                <span>
+                    <strong>{bot.name}</strong> {bot.botId}
+                </span>
+                {removing === bot.botId ? (
+                    <span role="group" aria-label="Confirmar exclusão">
+                        {isUnverifiable
+                            ? 'O Blip não confirmou o estado. Se o bot ainda existir, pode continuar enviando para cá, e o destino original salvo será perdido.'
+                            : 'Apaga o cadastro e os traces.'}
+                        <button disabled={isBusy} onClick={() => remove(bot.botId)}>
+                            {isUnverifiable ? 'Excluir mesmo assim' : 'Excluir'}
+                        </button>
+                        <button onClick={stopRemoving}>Cancelar</button>
+                        {error && <span role="alert">{error}</span>}
+                    </span>
+                ) : (
+                    <span>
+                        <button onClick={() => edit(bot)}>Editar</button>
+                        <button onClick={() => startRemoving(bot.botId)}>Excluir</button>
+                    </span>
+                )}
+            </>
+        );
     }
 
     return (
@@ -91,24 +139,18 @@ export function BotManager({ bots, onChange, onClose }: Props) {
             </header>
 
             <ul className="bot-list">
-                {bots.map((bot) => (
+                {groupByRouter(bots).map(({ bot, subBots }) => (
                     <li key={bot.botId}>
-                        <span>
-                            <strong>{bot.name}</strong> {bot.botId}
-                        </span>
-                        {removing === bot.botId ? (
-                            <span role="group" aria-label="Confirmar exclusão">
-                                Apaga o cadastro e os traces.
-                                <button disabled={isBusy} onClick={() => remove(bot.botId)}>
-                                    Excluir
-                                </button>
-                                <button onClick={() => setRemoving('')}>Cancelar</button>
-                            </span>
-                        ) : (
-                            <span>
-                                <button onClick={() => edit(bot)}>Editar</button>
-                                <button onClick={() => setRemoving(bot.botId)}>Excluir</button>
-                            </span>
+                        {renderBot(bot)}
+                        {subBots.length > 0 && (
+                            <details>
+                                <summary>Sub-bots ({subBots.length})</summary>
+                                <ul className="bot-list">
+                                    {subBots.map((subBot) => (
+                                        <li key={subBot.botId}>{renderBot(subBot)}</li>
+                                    ))}
+                                </ul>
+                            </details>
                         )}
                     </li>
                 ))}
@@ -163,7 +205,7 @@ export function BotManager({ bots, onChange, onClose }: Props) {
                         placeholder={editing ? 'Em branco mantém a atual' : ''}
                     />
                 </label>
-                {error && <p role="alert">{error}</p>}
+                {error && !removing && <p role="alert">{error}</p>}
                 <button type="submit" disabled={isBusy}>
                     {isBusy ? 'Conferindo no Blip…' : 'Salvar'}
                 </button>

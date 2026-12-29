@@ -118,28 +118,45 @@ export async function updateBot(db: Db, botId: string, input: Json, connect: Bot
     ]);
 }
 
-async function isSendingTraces(store: ConfigStore): Promise<boolean> {
-    const configs = await Promise.all([store.read('working'), store.read('published'), readRunningSettings(store)]);
-    return configs.some((config) => String(config.TraceTarget ?? '').includes(INGEST_PATH));
+type SendingState = 'sending' | 'idle' | 'unknown';
+
+async function sendingState(store: ConfigStore): Promise<SendingState> {
+    const reads = await Promise.allSettled([store.read('working'), store.read('published'), readRunningSettings(store)]);
+    const isSending = reads.some(
+        (read) => read.status === 'fulfilled' && String(read.value.TraceTarget ?? '').includes(INGEST_PATH),
+    );
+    if (isSending) return 'sending';
+    return reads.every((read) => read.status === 'fulfilled') ? 'idle' : 'unknown';
 }
 
-async function assertNotSending(db: Db, botId: string, connect: BotConnector, message: string): Promise<void> {
-    const store = connect(await findBot(db, botId));
-    const isSending = await isSendingTraces(store).catch(() => {
-        throw new HttpError(409, 'Não foi possível confirmar no Blip que o tracing está inativo');
-    });
-    if (isSending) throw new HttpError(409, message);
+async function assertNotSending(
+    db: Db,
+    botId: string,
+    connect: BotConnector,
+    message: string,
+    isForced = false,
+): Promise<void> {
+    const state = await sendingState(connect(await findBot(db, botId)));
+    if (state === 'sending') throw new HttpError(409, message);
+    if (state === 'unknown' && !isForced) {
+        throw new HttpError(502, `Não foi possível confirmar no Blip que o tracing de ${botId} está inativo`);
+    }
 }
 
-export async function deleteBot(db: Db, botId: string, connect: BotConnector): Promise<void> {
+export async function deleteBot(db: Db, botId: string, connect: BotConnector, isForced = false): Promise<void> {
     await assertNotSending(
         db,
         botId,
         connect,
         'O bot ainda envia traces para o Beholder. Ative e desative o tracing antes de excluir.',
+        isForced,
     );
     for (const subBotId of await subBotIds(db, botId)) {
-        await assertNotSending(db, subBotId, connect, `Desative o tracing de ${subBotId} antes de excluir o roteador.`);
+        const stillSending = `Desative o tracing de ${subBotId} antes de excluir o roteador.`;
+        await assertNotSending(db, subBotId, connect, stillSending).catch((error) => {
+            if (!(error instanceof HttpError) || error.status !== 502) throw error;
+            throw new HttpError(409, `${error.message}. Exclua esse sub-bot antes do roteador.`);
+        });
     }
     await db.query('UPDATE bots SET router_id = NULL WHERE router_id = $1', [botId]);
     await db.query('DELETE FROM traces WHERE bot_id = $1', [botId]);

@@ -128,7 +128,7 @@ describe('bot registry', () => {
         await toggle(false);
 
         isBlipDown = true;
-        expect((await remove()).status).toBe(409);
+        expect((await remove()).status).toBe(502);
         isBlipDown = false;
         expect((await remove()).status).toBe(204);
         expect((await db.query('SELECT * FROM traces')).rows).toEqual([]);
@@ -141,6 +141,23 @@ describe('bot registry', () => {
         configs.set(`${SECRET_KEY}:published`, { TraceTarget: 'https://exemplo.test/api/ingest/segredo-antigo' });
         expect((await bots(request('bots?bot=bot-a', 'DELETE'))).status).toBe(409);
         expect((await db.query('SELECT * FROM tracing_backup')).rows).toHaveLength(2);
+    });
+
+    it('força a exclusão só quando não dá para confirmar no Blip', async () => {
+        await register('bot-a');
+        const remove = () => bots(request('bots?bot=bot-a&force=1', 'DELETE'));
+        await tracing(request('tracing?bot=bot-a', 'POST', { enabled: true }));
+        expect((await remove()).status).toBe(409);
+        isBlipDown = true;
+        expect((await remove()).status).toBe(204);
+        expect((await db.query('SELECT * FROM bots')).rows).toEqual([]);
+    });
+
+    it('não estende a exclusão forçada aos sub-bots do roteador', async () => {
+        await register('router');
+        await register('sub', { routerId: 'router' });
+        isBlipDown = true;
+        expect((await bots(request('bots?bot=router&force=1', 'DELETE'))).status).toBe(409);
     });
 
     it('exige sessão nas rotas', async () => {

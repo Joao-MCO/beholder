@@ -30,6 +30,8 @@ pre { overflow: auto; font-size: .8rem; }
 .bot-select { display: flex; gap: .4rem; align-items: center; }
 .bot-list { list-style: none; padding: 0; }
 .bot-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.bot-list details { flex-basis: 100%; }
+.bot-list details .bot-list { padding-left: 1rem; }
 .bot-form { display: grid; gap: .6rem; }
 .badge.warning { background: #b7791f; color: #fff; }
 .badge-bot { border: 1px solid var(--line); border-radius: 4px; padding: 0 .4rem; }

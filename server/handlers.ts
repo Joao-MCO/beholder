@@ -95,7 +95,8 @@ export const botsHandler = (connect: BotConnector) =>
       await updateBot(getDb(), botParam(request), await jsonBody(request), connect);
       return json({ ok: true });
     }
-    await deleteBot(getDb(), botParam(request), connect);
+    const isForced = new URL(request.url).searchParams.get('force') === '1';
+    await deleteBot(getDb(), botParam(request), connect, isForced);
     return new Response(null, { status: 204 });
   });
 

@@ -65,7 +65,7 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
                 </div>
             )}
 
-            {isManaging && <BotManager bots={listed} onChange={loadBots} onClose={() => setIsManaging(false)} />}
+            {isManaging && <BotManager bots={bots ?? []} onChange={loadBots} onClose={() => setIsManaging(false)} />}
         </main>
     );
 }
