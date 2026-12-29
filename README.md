@@ -31,9 +31,14 @@ As tabelas são criadas no primeiro acesso.
 O fluxo roda nos sub-bots, então é neles que o tracing precisa ser ativado.
 
 1. Cadastre o roteador em **Gerenciar bots**.
-2. Cadastre cada sub-bot usado, com a chave dele, escolhendo o roteador no formulário. Os identificadores que o roteador conhece aparecem como sugestão, quando existirem.
-3. Selecione o roteador, marque os sub-bots e clique em **Ativar marcados**.
-4. Republique o fluxo de cada sub-bot no Builder. Recarregue antes a guia do Builder que já estiver aberta.
+2. Instale a extensão: em `chrome://extensions`, ligue o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extension/`. A URL do app fica em `extension/background.js` e em `host_permissions` no `extension/manifest.json`.
+3. Entre no app no mesmo Chrome e abra a página do roteador no portal da Blip.
+4. Na extensão, clique em **Listar sub-bots**, marque os que quiser (ou **Marcar todos**) e clique em **Ativar marcados**. Ela obtém a chave de cada um no portal, cadastra no app e ativa.
+5. Publique o fluxo de cada sub-bot ativado no Builder. Recarregue antes a guia do Builder que já estiver aberta.
+
+A extensão depende de comportamento interno do portal, que pode mudar. Como alternativa, cadastre cada sub-bot em **Gerenciar bots**, com a chave dele, escolhendo o roteador.
+
+O app lista só roteadores e bots avulsos; os sub-bots ficam dentro do roteador, onde também dá para desativar em lote.
 
 Ativar grava `TraceTargetType`, `TraceMode`, `TraceTarget` e `TraceCacheMode`, e tira os traces do bot da extensão oficial até você desativar. Cada sub-bot pertence a um roteador por vez. A visão do roteador mostra tudo o que os sub-bots vinculados enviam, inclusive conversas vindas de outros roteadores que usem o mesmo sub-bot.
 

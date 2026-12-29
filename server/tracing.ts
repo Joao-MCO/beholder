@@ -64,18 +64,23 @@ export async function disableTracing(db: Db, store: ConfigStore, botId: string, 
   }
 }
 
-export function forEachBot(
+const BOTS_PER_BATCH = 5;
+
+export async function forEachBot(
   botIds: string[],
   run: (botId: string) => Promise<{ working: boolean; published: boolean }>,
 ): Promise<BulkTracingResult[]> {
-  return Promise.all(
-    botIds.map(async (botId) => {
-      try {
-        return { botId, ...(await run(botId)) };
-      } catch (error) {
-        const message = error instanceof HttpError ? error.message : 'Falha ao falar com o Blip';
-        return { botId, working: false, published: false, error: message };
-      }
-    }),
-  );
+  const runOne = async (botId: string): Promise<BulkTracingResult> => {
+    try {
+      return { botId, ...(await run(botId)) };
+    } catch (error) {
+      const message = error instanceof HttpError ? error.message : 'Falha ao falar com o Blip';
+      return { botId, working: false, published: false, error: message };
+    }
+  };
+  const results: BulkTracingResult[] = [];
+  for (let start = 0; start < botIds.length; start += BOTS_PER_BATCH) {
+    results.push(...(await Promise.all(botIds.slice(start, start + BOTS_PER_BATCH).map(runOne))));
+  }
+  return results;
 }

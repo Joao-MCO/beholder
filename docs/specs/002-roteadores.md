@@ -4,37 +4,52 @@
 
 ## Objetivo
 
-Cadastrar um roteador, informar uma vez a chave de cada sub-bot usado, ativar ou desativar o tracing em lote e ver os traces reunidos.
+Na página de um roteador no portal da Blip, escolher sub-bots em uma lista que vem sozinha, ativar o tracing deles sem digitar chaves e ver os traces reunidos no Beholder.
 
 ## O que se sabe
 
 - O fluxo roda nos sub-bots: no teste, a resposta a um "Oi" no roteador veio do `formprd`. Ativar só o roteador não produz traces.
-- A extensão oficial mostra por mensagem `owner`, `user` (identidade de túnel), `input`, `states`, ações de entrada e saída também no nível do trace, `warning` e `error`. O nosso app ainda não recebeu um trace real.
-- O portal recusa registro de plugin pelas configurações avançadas, então o app não usa a sessão do portal.
-- A chave do roteador não deu acesso à configuração com os sub-bots. O bucket `bbd-router-context-v1` tem uma lista, mas incompleta, de 18/12 e de origem desconhecida.
+- A extensão oficial mostra por mensagem `owner`, `user` (identidade de túnel), `input`, `states`, ações de entrada e saída também no nível do trace, `warning` e `error`. O trace real recebido pelo nosso app tem o mesmo formato, e traz também `afterStateChangedActions` e `localCustomActions` nos blocos (vazios nesse teste), que o app ainda não exibe.
+- A ativação só vale depois que o fluxo do sub-bot é publicado no Builder (confirmado no teste com `identificacaoprd1`).
+- O portal recusa registro de plugin pelas configurações avançadas. O acesso é por uma extensão do Chrome que usa a conexão do próprio portal.
+- `get lime://<roteador>@msging.net/configuration/caller` devolve os sub-bots (`identity`, `shortName`, `longName`, `tenantId`), sem chaves.
+- `get /applications/<bot>@msging.net` para `postmaster@portal.blip.ai` devolve `accessKey`. A chave de comandos é `Key base64(shortName:atob(accessKey))`.
+- Teste em `sharkdevroteador2`: 54 sub-bots, 47 com `accessKey`, 7 sem acesso (motivo não investigado). Só a chave do primeiro sub-bot com acesso foi testada, e funcionou.
+
+## Fluxo
+
+1. O usuário entra no app Beholder, cadastra o roteador uma vez e abre a página dele no portal.
+2. A extensão lista os sub-bots pelo nome completo, com nenhum marcado. Nenhuma chave é buscada para montar a lista.
+3. O usuário marca os sub-bots e clica em **Ativar**.
+4. Para cada marcado, a extensão busca a `accessKey`, cadastra o sub-bot no app vinculado ao roteador e ativa o tracing.
+5. A extensão mostra o resultado de cada um. Os traces e a desativação ficam no app, como já é hoje.
 
 ## Contrato
 
-- `GET tracing?router=<id>`: estado de cada sub-bot (`botId`, `working`, `published`, `error`).
-- `POST tracing?router=<id>` com `{ enabled, bots }`: ativa ou desativa os escolhidos; recusa bot fora do roteador.
+Sem rota nova. A extensão usa as que existem, com a sessão do app:
+
+- `POST bots` com `routerId`; resposta 409 (bot já cadastrado) leva a `PUT bots?bot=<id>` com os mesmos dados.
+- `POST tracing?router=<id>` com `{ enabled: true, bots }`.
+- `GET tracing?router=<id>`, `GET traces?router=<id>[&bot=<id>]`, `GET bots?suggest=<id>` seguem como estão.
 - `POST tracing?bot=<id>` com `enabled: true` em um roteador: 409.
-- `GET traces?router=<id>[&bot=<id>]`: traces reunidos, cada um com `botId`.
-- `GET bots?suggest=<id>`: identificadores e nomes que o roteador conhece.
-- `POST` e `PUT bots` aceitam `routerId`.
 
 ## Regras
 
-- O usuário monta a lista de sub-bots. O bucket, quando existir, só sugere nomes e identificadores editáveis.
+- Só os sub-bots marcados têm a chave buscada e enviada. O app guarda a chave cifrada, como a dos demais bots.
+- A chave nunca aparece na tela nem em log, e só é enviada à URL do app, fixa no código da extensão.
+- O processo de fundo da extensão recusa mensagens fora do formato esperado ou de origem que não seja o portal.
+- O tenant de cada sub-bot vem do próprio sub-bot, não do endereço da página.
+- Ativação e desativação vão em lotes de 5.
+- Se houver sub-bot com `PRD` no nome entre os marcados, a extensão pede uma confirmação com a quantidade.
 - Cada sub-bot pertence a um roteador por vez, e não há roteador dentro de roteador.
 - A visão do roteador mostra todos os traces dos sub-bots vinculados, inclusive conversas que chegaram a eles por outro roteador.
-- A chave de cada sub-bot é informada uma vez e guardada como a dos demais bots.
 - A origem do trace vem da URL de ingestão; o roteador vem do vínculo no cadastro.
-- A ativação age nos sub-bots escolhidos, nunca no roteador. Nenhum vem marcado por padrão.
+- A ativação age nos sub-bots escolhidos, nunca no roteador.
+- O app lista só roteadores e bots avulsos. Os sub-bots aparecem dentro do roteador, em uma lista recolhida.
 - A visão do roteador ordena os traces de todos os sub-bots juntos e mostra o nome de cada um.
 - Ativar e desativar em lote mostram o resultado de cada sub-bot; uma falha não esconde as outras.
 - Excluir um roteador com sub-bots ativos é recusado.
-- `warning` e as ações no nível do trace passam a ser exibidos.
-- A página de diagnóstico do plugin é removida.
+- A sessão do app não é afrouxada para atender a extensão: o cookie continua `HttpOnly; SameSite=Strict`, sem CORS.
 
 ## Critérios de aceite
 
@@ -43,20 +58,39 @@ Cadastrar um roteador, informar uma vez a chave de cada sub-bot usado, ativar ou
 - [x] A visão do roteador mostra de qual sub-bot é cada trace. (`server/router.spec.ts`)
 - [x] Desativar restaura o destino anterior de cada um. (`server/router.spec.ts`)
 - [x] Trace com `warning` ou ação no nível do trace aparece na tela. (`server/router.spec.ts`)
+- [x] Um sub-bot marcado é cadastrado no roteador e ativado sem digitar chave. (`extension/lib.spec.ts`)
+- [x] Sub-bot já cadastrado é atualizado, sem erro. (`extension/lib.spec.ts`)
+- [x] Sub-bot sem `accessKey` aparece como "sem acesso" e não impede os outros. (`extension/lib.spec.ts`)
+- [x] Nenhuma chave é buscada para sub-bot não marcado. (`extension/lib.spec.ts`)
+- [x] Marcar todos ativa em lotes de 5, na extensão e no servidor. (`extension/lib.spec.ts`, `server/router.spec.ts`)
+- [x] Sem sessão no app, a extensão pede o login e não busca chaves. (`extension/lib.spec.ts`)
+- [x] Mensagem fora do formato é recusada pelo processo de fundo. (`extension/lib.spec.ts`)
+- [x] Os sub-bots não aparecem na lista de bots do app. (`src/botList.spec.ts`)
+- [x] Uma mensagem de teste gera um trace real visível no app. (teste manual em homologação)
 
 ## Tarefas
 
-- [ ] Receber um trace real de um bot próprio. As demais foram implementadas antes, a pedido do usuário; o formato do trace segue sem validação.
-- [x] Vincular sub-bots a um roteador (`ALTER TABLE bots ADD COLUMN IF NOT EXISTS`).
-- [x] Ativar e desativar em lote.
-- [x] Visão reunida com filtro por bot.
-- [x] Exibir `warning` e ações do trace; remover o diagnóstico do plugin.
+Em ordem. Cada uma começa pelo teste vermelho em `extension/lib.spec.ts`.
+
+- [x] Provar que a extensão chama o app com a sessão do usuário (teste: sem sessão, pede o login). Se o processo de fundo não enviar o cookie, a chamada passa a sair de um script na aba do app.
+- [x] Fatia mínima: importar **um** sub-bot, ativar, enviar uma mensagem e ver o trace (teste: cadastra e ativa o marcado). Conferir o formato do trace e se é preciso republicar o fluxo.
+- [x] Lista completa com marcação, **Marcar todos**, lotes, confirmação de `PRD` e resultado por sub-bot (testes: não marcado, sem acesso, já cadastrado).
+- [x] Trocar o nome e o botão de teste da extensão pelos definitivos; documentar a instalação no README.
+
+Já feitas: vínculo de sub-bots a um roteador, ativação e desativação em lote, visão reunida com filtro por bot, exibição de `warning` e ações do trace, remoção do diagnóstico do plugin.
 
 ## Fora do escopo
 
-Modo Tracking, filtrar por usuário com um clique, abrir contato e zerar contexto ficam para specs próprias.
+Modo Tracking, filtrar por usuário com um clique, abrir contato, zerar contexto e publicar a extensão na Chrome Web Store ficam para specs próprias.
+
+## Riscos
+
+- A solução depende de comportamento interno do portal, que pode mudar sem aviso. O cadastro manual continua como alternativa.
+- Falta confirmar se a Blip permite esse uso.
+- O app passa a guardar chaves que dão acesso aos sub-bots escolhidos, inclusive de produção.
+- Cada bot tem um só destino de trace: enquanto ativo aqui, ele não envia ao Beholder oficial.
 
 ## Pendências
 
-1. É preciso republicar o fluxo de cada sub-bot? A tela pede a republicação até o teste real responder.
+1. Algum sub-bot atende mais de um roteador que precisa ser acompanhado? Até a resposta, vale um roteador por sub-bot.
 2. Quem grava o `bbd-router-context-v1`? Até saber, ele só alimenta sugestões.

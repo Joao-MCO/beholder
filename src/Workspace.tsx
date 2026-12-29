@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Bot } from '../shared/types';
 import { api } from './api';
+import { topLevelBots } from './botList';
 import { BotManager } from './BotManager';
 import { Monitor } from './Monitor';
 import { RouterTracing } from './RouterTracing';
@@ -23,7 +24,8 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
         void loadBots();
     }, [loadBots]);
 
-    const selected = bots?.find((bot) => bot.botId === selectedId) ?? bots?.[0];
+    const listed = topLevelBots(bots ?? []);
+    const selected = listed.find((bot) => bot.botId === selectedId) ?? listed[0];
 
     const subBots = bots?.filter((bot) => bot.routerId === selected?.botId) ?? [];
     const isRouter = subBots.length > 0;
@@ -41,7 +43,7 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
                     <label className="bot-select">
                         Bot
                         <select value={selected.botId} onChange={(event) => select(event.target.value)}>
-                            {bots?.map((bot) => (
+                            {listed.map((bot) => (
                                 <option key={bot.botId} value={bot.botId}>
                                     {bot.name}
                                 </option>
@@ -63,7 +65,7 @@ export function Workspace({ onLogout }: { onLogout: () => void }) {
                 </div>
             )}
 
-            {isManaging && <BotManager bots={bots ?? []} onChange={loadBots} onClose={() => setIsManaging(false)} />}
+            {isManaging && <BotManager bots={listed} onChange={loadBots} onClose={() => setIsManaging(false)} />}
         </main>
     );
 }

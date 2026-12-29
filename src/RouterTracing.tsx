@@ -57,8 +57,8 @@ export function RouterTracing({ routerId, subBots }: Props) {
   }
 
   return (
-    <fieldset className="router">
-      <legend>Sub-bots</legend>
+    <details className="router">
+      <summary>Sub-bots ({subBots.length})</summary>
       <ul>
         {subBots.map((bot) => (
           <li key={bot.botId}>
@@ -89,6 +89,6 @@ export function RouterTracing({ routerId, subBots }: Props) {
         )}
         {message && <span role="status">{message}</span>}
       </div>
-    </fieldset>
+    </details>
   );
 }

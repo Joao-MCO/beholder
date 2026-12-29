@@ -12,4 +12,26 @@ export default defineConfig(
         files: ['**/*.{js,mjs}'],
         languageOptions: { globals: { process: 'readonly' } },
     },
+    {
+        files: ['extension/**/*.js'],
+        languageOptions: {
+            globals: {
+                atob: 'readonly',
+                btoa: 'readonly',
+                chrome: 'readonly',
+                crypto: 'readonly',
+                document: 'readonly',
+                fetch: 'readonly',
+                importScripts: 'readonly',
+                URL: 'readonly',
+                Option: 'readonly',
+                globalThis: 'readonly',
+                location: 'readonly',
+                setTimeout: 'readonly',
+                clearTimeout: 'readonly',
+                window: 'readonly',
+                WebSocket: 'readonly',
+            },
+        },
+    },
 );

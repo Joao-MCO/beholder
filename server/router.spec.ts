@@ -123,6 +123,28 @@ describe('bulk tracing', () => {
         for (const botId of SUB_BOTS) expect(configs.get(`${botId}:working`)?.TraceTarget).toBe(`https://antes/${botId}`);
     });
 
+    it('talks to at most five bots at a time', async () => {
+        const many = Array.from({ length: 12 }, (_, index) => `lote-${index}`);
+        for (const botId of many) await register(botId, 'roteador');
+        const busy = new Set<string>();
+        let peak = 0;
+        const slow = handlers.tracingHandler((credentials) => {
+            const store = connect(credentials);
+            return {
+                ...store,
+                async read(version) {
+                    busy.add(credentials.botId);
+                    peak = Math.max(peak, busy.size);
+                    await new Promise((resolve) => setTimeout(resolve, 5));
+                    busy.delete(credentials.botId);
+                    return store.read(version);
+                },
+            };
+        });
+        await slow(request('tracing?router=roteador', 'POST', { enabled: true, bots: many }));
+        expect(peak).toBe(5);
+    });
+
     it('refuses bots outside the router and enabling the router itself', async () => {
         expect((await bulk(true, ['avulso'])).status).toBe(400);
         expect((await bulk(true, [])).status).toBe(400);
