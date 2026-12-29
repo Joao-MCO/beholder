@@ -240,3 +240,6 @@ dialog.user-dialog { width: min(58rem, 94vw); }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+.timeline { display: grid; gap: .5rem; list-style: none; padding: 0; }
+.timeline li { display: grid; gap: .15rem; padding-left: .75rem; border-left: 3px solid var(--link); overflow-wrap: anywhere; }
+.timeline li.error { border-left-color: var(--bad); }

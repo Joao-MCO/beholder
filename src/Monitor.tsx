@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Bot, TraceSummary } from '../shared/types';
 import { BlockErrors } from './BlockErrors';
 import { TraceCard } from './TraceCard';
+import { ConversationTimeline } from './ConversationTimeline';
 import { TraceDetail } from './TraceDetail';
 import { UserPanel } from './UserPanel';
 import type { Filters } from './traceFeed';
@@ -20,6 +21,7 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
   const [channels, setChannels] = useState<string[]>([]);
   const [selected, setSelected] = useState<{ trace: TraceSummary; block: number }>();
   const [userOf, setUserOf] = useState<TraceSummary>();
+  const [timelineUser, setTimelineUser] = useState('');
   const [trackingMode, setTrackingMode] = useState(false);
   const [onlyTracked, setOnlyTracked] = useState(false);
   const { items, hasMore, error, isLoading, loadOlder } = useTraces(botId, filters, isRouter);
@@ -126,12 +128,21 @@ export function Monitor({ botId, subBots = [] }: { botId: string; subBots?: Bot[
           onlyTracked={onlyTracked}
           onSelect={(block) => setSelected({ trace, block })}
           onUser={() => setUserOf(trace)}
+          onTimeline={() => setTimelineUser(trace.user)}
         />
       ))}
       {hasMore && <button onClick={loadOlder}>Carregar mais antigos</button>}
 
       {showsBlockErrors && (
         <BlockErrors source={errorSource()} botName={botName} onSelect={setBlockText} onClose={() => setShowsBlockErrors(false)} />
+      )}
+      {timelineUser && (
+        <ConversationTimeline
+          user={timelineUser}
+          source={{ [isRouter ? 'router' : 'bot']: botId }}
+          botName={botName}
+          onClose={() => setTimelineUser('')}
+        />
       )}
       {userOf && <UserPanel trace={userOf} botName={botName(userOf.botId)} onClose={() => setUserOf(undefined)} />}
       {selected && <TraceDetail {...selected} onClose={() => setSelected(undefined)} />}

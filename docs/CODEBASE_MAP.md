@@ -48,7 +48,7 @@ extension/    extensão do Chrome (Manifest V3), JavaScript sem build
 dev/          rotas /api no vite dev e dados de demonstração
 tests/        testes de ponta a ponta do servidor
 scripts/      demo.mjs
-docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis; 008 segurança da ativação pela extensão, 009 desligamento automático, 010 análise dos traces (falta a linha do tempo), 011 exportar trace, 012 fim do backup do Application
+docs/specs/   001 cadastro de bots, 002 roteadores, 003 confirmação na extensão, 004 Tracking Mode, 005 contato e contexto, 006 identidade visual, 007 ativação e variáveis; 008 segurança da ativação pela extensão, 009 desligamento automático, 010 análise dos traces, 011 exportar trace, 012 fim do backup do Application
 ```
 
 ## Módulos

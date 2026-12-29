@@ -12,10 +12,11 @@ interface Props {
   onlyTracked: boolean;
   onSelect: (block: number) => void;
   onUser: () => void;
+  onTimeline: () => void;
 }
 
 export const TraceCard = memo(
-  function TraceCard({ trace, botName, trackingMode, onlyTracked, onSelect, onUser }: Props) {
+  function TraceCard({ trace, botName, trackingMode, onlyTracked, onSelect, onUser, onTimeline }: Props) {
     return (
       <article className={trace.error ? 'trace error' : 'trace'}>
         <header>
@@ -27,6 +28,11 @@ export const TraceCard = memo(
             </button>
           ) : (
             <span>(usuário desconhecido)</span>
+          )}
+          {trace.user && (
+            <button className="link" onClick={onTimeline}>
+              Linha do tempo
+            </button>
           )}
           <time dateTime={trace.receivedAt}>{new Date(trace.receivedAt).toLocaleString('pt-BR')}</time>
           <span>{ms(trace.elapsedMs)}</span>
