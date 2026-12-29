@@ -1,6 +1,6 @@
 # 011 — Exportar um trace
 
-**Status:** draft
+**Status:** done
 
 ## Objetivo
 
@@ -20,13 +20,13 @@ Sem rota nova. O arquivo é montado no navegador a partir de `GET /api/trace`.
 
 ## Critérios de aceite
 
-- [ ] A identidade é substituída inclusive dentro de textos. (`src/exportTrace.spec.ts`)
-- [ ] URL de ingestão não aparece no arquivo. (`src/exportTrace.spec.ts`)
+- [x] A identidade é substituída inclusive dentro de textos. (`src/exportTrace.spec.ts`)
+- [x] URL de ingestão não aparece no arquivo. (`src/exportTrace.spec.ts`)
 
 ## Tarefas (cada uma começa pelo teste vermelho)
 
-- [ ] Montagem e limpeza do arquivo.
-- [ ] Botão e aviso na tela.
+- [x] Montagem e limpeza do arquivo.
+- [x] Botão e aviso na tela.
 
 ## Riscos
 

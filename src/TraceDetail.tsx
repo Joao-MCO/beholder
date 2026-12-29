@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { actionsOf, blockName, field, list, millis, text, type ActionPhase } from '../shared/trace';
 import type { TraceSummary } from '../shared/types';
 import { api } from './api';
+import { exportableTrace } from './exportTrace';
 import { ms } from './TraceCard';
 
 const LABELS: Record<string, string> = {
@@ -50,6 +51,7 @@ export function TraceDetail({ trace, block, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [payload, setPayload] = useState<unknown>();
   const [error, setError] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -61,12 +63,32 @@ export function TraceDetail({ trace, block, onClose }: Props) {
   const body = Array.isArray(payload) ? payload[0] : payload;
   const state = list(field(body, 'states'))[block];
 
+  function download() {
+    const file = new Blob([exportableTrace(payload, trace.user)], { type: 'application/json' });
+    const url = URL.createObjectURL(file);
+    Object.assign(document.createElement('a'), { href: url, download: `trace-${trace.id}.json` }).click();
+    URL.revokeObjectURL(url);
+    setIsExporting(false);
+  }
+
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="detail-title">
       <header>
         <h2 id="detail-title">{block < 0 ? 'JSON do trace' : (trace.blocks[block]?.name ?? 'Bloco')}</h2>
+        <button disabled={payload === undefined} onClick={() => setIsExporting(true)}>
+          Exportar
+        </button>
         <button onClick={() => dialog.current?.close()}>Fechar</button>
       </header>
+      {isExporting && (
+        <div className="confirmation" role="group" aria-label="Confirmar exportação">
+          <span>Só a identidade do usuário é mascarada. Mensagens e variáveis podem ter dados pessoais.</span>
+          <button className="primary" onClick={download}>
+            Baixar
+          </button>
+          <button onClick={() => setIsExporting(false)}>Cancelar</button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {!error && payload === undefined && <p>Carregando…</p>}
       {text(field(state ?? body, 'warning')) && <p className="warning">Aviso: {text(field(state ?? body, 'warning'))}</p>}
